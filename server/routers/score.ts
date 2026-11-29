@@ -1,4 +1,4 @@
-import { goalsOldestFirst, winningGoalIndex } from "../../shared/goalOrder";
+import { goalsOldestFirst, goalsForStorage, winningGoalIndex } from "../../shared/goalOrder";
 import { isTeamAWhite as teamAIsWhite, normalizeTeamKey } from "../../shared/teams";
 import { normalizeGoalType } from "../playerHistory";
 import { appUrl } from "../clubConfig";
@@ -7,7 +7,7 @@ import { resolvePeriods, toMonthDay, type MonthDayPeriods } from "../../shared/p
 import { getCurrentPeriods } from "../periodsConfig";
 import { scheduleLiveProfileRefresh } from "../cardProfile";
 import { unlockLineup } from "../lineupLock";
-import { hasTeam, trainingAt, listTrainingsWithoutMatch } from "../trainingLineups";
+import { hasTeam, trainingAt, listTrainingsWithoutMatch, unknownGoals } from "../trainingLineups";
 import { isOpponentPlayerId, opponentPlayerDbId } from "../../shared/matchSetup";
 import { setStoredOpponentLineup } from "../opponentLinks";
 import { saveNewOpponentScorers } from "../opponents";
@@ -287,8 +287,8 @@ export const scoreRouter = router({
 
     /**
      * Lägg till en match i efterhand (Score Tracker användes inte, eller matchen sparades aldrig).
-     * Laget från träningen om det finns. Resultat och målskyttar läggs in i Redigera;
-     * matchen väntar på godkännande så att den inte räknas som 0–0 under tiden.
+     * Resultatet anges direkt; målen sparas utan målskytt och kan fyllas i senare i Redigera.
+     * Laget från träningen om det finns, annars läggs det in i Redigera uppställning.
      */
     addLater: moduleProcedure("matches")
       .input(z.object({
@@ -296,6 +296,8 @@ export const scoreRouter = router({
         time: z.string().regex(/^\d{2}:\d{2}$/),
         location: z.string().trim().max(120).optional(),
         plannedMinutes: z.number().int().min(10).max(240).nullable().optional(),
+        teamWhiteScore: z.number().int().min(0).max(99),
+        teamGreenScore: z.number().int().min(0).max(99),
       }))
       .mutation(async ({ input }) => {
         const start = eventStartDate(input.date, input.time);
@@ -305,12 +307,13 @@ export const scoreRouter = router({
         const minutes = input.plannedMinutes ?? training?.plannedMinutes ?? null;
         const team = training?.team ?? null;
         const id = await saveMatch({
-          reviewStatus: "pending",
-          reviewedAt: null,
-          name: matchName(start, 0, 0),
-          teamWhiteScore: 0,
-          teamGreenScore: 0,
-          goalHistory: [],
+          // Lagt in av någon med behörighet för matcher – räknas direkt
+          reviewStatus: "approved",
+          reviewedAt: new Date(),
+          name: matchName(start, input.teamWhiteScore, input.teamGreenScore),
+          teamWhiteScore: input.teamWhiteScore,
+          teamGreenScore: input.teamGreenScore,
+          goalHistory: goalsForStorage(unknownGoals(input.teamWhiteScore, input.teamGreenScore)),
           matchStartTime: start,
           location: input.location?.trim() || training?.location || null,
           opponentId: team?.setup?.mode === "external" ? team.setup.opponentId ?? null : null,
@@ -318,6 +321,7 @@ export const scoreRouter = router({
           matchEndTime: new Date(start.getTime() + (minutes ?? 60) * 60_000),
           lineup: team as never,
         });
+        scheduleLiveProfileRefresh(); // profilkort med statistik ritas om i bakgrunden
         return { id, players: team ? Object.keys(team.lineup).length : 0 };
       }),
 

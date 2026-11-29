@@ -168,3 +168,18 @@ export async function listTrainingsWithoutMatch(matchStarts: Date[], now = new D
   const { recentEvents } = await import("./recentEvents");
   return trainingsWithoutMatch(rows.map(toInfo), await recentEvents(), matchStarts, now);
 }
+
+/**
+ * Mål utan målskytt för ett resultat som läggs in i efterhand (målskyttarna kan fyllas
+ * i senare i Redigera). Ordningen är okänd: vinnarens mål först, så att ingen
+ * påhittad vändning hamnar i statistiken. Tidsordning (äldst först).
+ */
+export function unknownGoals(white: number, green: number): Array<{ team: "white" | "green"; scorer: string; timestamp: string }> {
+  const goal = (team: "white" | "green") => ({ team, scorer: "", timestamp: "" });
+  const w = Array.from({ length: white }, () => goal("white"));
+  const g = Array.from({ length: green }, () => goal("green"));
+  if (white > green) return [...w, ...g];
+  if (green > white) return [...g, ...w];
+  // Oavgjort: varannan, så att ingen leder med mer än ett mål
+  return w.flatMap((x, i) => [x, g[i]]);
+}

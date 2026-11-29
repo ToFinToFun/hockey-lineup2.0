@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasTeam, isDuringTraining, teamOf, trainingsWithoutMatch, type TrainingInfo } from "./trainingLineups";
+import { hasTeam, isDuringTraining, teamOf, trainingsWithoutMatch, unknownGoals, type TrainingInfo } from "./trainingLineups";
 import type { KnownEvent } from "./recentEvents";
 
 const tue: KnownEvent = { date: "2026-11-17", time: "22:15", endTime: "23:00", location: "Coop Arena C-Hallen" };
@@ -57,5 +57,23 @@ describe("träningar utan sparad match", () => {
   });
   it("äldre än 60 dagar visas inte", () => {
     expect(trainingsWithoutMatch(saved, [], [], at("2027-02-01T12:00:00"))).toEqual([]);
+  });
+});
+
+describe("resultat utan målskyttar", () => {
+  const lead = (goals: { team: string }[]) => {
+    let w = 0, g = 0, whiteTrailed = false, greenTrailed = false;
+    for (const x of goals) { if (x.team === "white") w++; else g++; if (w < g) whiteTrailed = true; if (g < w) greenTrailed = true; }
+    return { w, g, whiteTrailed, greenTrailed };
+  };
+  it("rätt antal mål, utan målskytt, och vinnaren ligger aldrig under (ingen påhittad vändning)", () => {
+    const r = lead(unknownGoals(9, 6));
+    expect([r.w, r.g, r.whiteTrailed]).toEqual([9, 6, false]);
+    expect(unknownGoals(9, 6).every((x) => x.scorer === "" && x.timestamp === "")).toBe(true);
+    expect(lead(unknownGoals(2, 5)).greenTrailed).toBe(false);
+  });
+  it("oavgjort: varannan, ingen leder med mer än ett", () => {
+    expect(unknownGoals(2, 2).map((x) => x.team)).toEqual(["white", "green", "white", "green"]);
+    expect(unknownGoals(0, 0)).toEqual([]);
   });
 });

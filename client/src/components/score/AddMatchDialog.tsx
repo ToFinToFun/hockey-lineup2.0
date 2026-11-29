@@ -1,8 +1,8 @@
 /**
  * Lägg till en match i efterhand: Score Tracker användes inte, eller matchen
  * sparades aldrig. Välj en träning (dag, tid, hall, längd och laget som servern
- * sparade under träningen) eller fyll i själv. Resultat och målskyttar läggs
- * sedan in i Redigera, och matchen godkänns när den är klar.
+ * sparade under träningen) eller fyll i själv, och ange resultatet. Målskyttar
+ * är ofta okända – de kan fyllas i senare i Redigera, liksom laget om det saknas.
  */
 import { useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -24,6 +24,8 @@ export function AddMatchDialog({ open, onClose, onCreated }: { open: boolean; on
   const [time, setTime] = useState("");
   const [location, setLocation] = useState("");
   const [minutes, setMinutes] = useState("");
+  const [white, setWhite] = useState("");
+  const [green, setGreen] = useState("");
 
   const list = trainings.data ?? [];
   const selected = useMemo(() => list.find((t) => `${t.date} ${t.time}` === picked) ?? null, [list, picked]);
@@ -37,7 +39,7 @@ export function AddMatchDialog({ open, onClose, onCreated }: { open: boolean; on
       setMinutes(t.plannedMinutes ? String(t.plannedMinutes) : "");
     }
   };
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time);
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time) && /^\d{1,2}$/.test(white) && /^\d{1,2}$/.test(green);
 
   const create = async () => {
     if (!valid) return;
@@ -46,10 +48,14 @@ export function AddMatchDialog({ open, onClose, onCreated }: { open: boolean; on
         date, time,
         location: location.trim() || undefined,
         plannedMinutes: minutes.trim() ? Math.min(240, Math.max(10, Number(minutes))) : null,
+        teamWhiteScore: Number(white),
+        teamGreenScore: Number(green),
       });
-      toast.success("Matchen är tillagd", {
-        description: r.players ? `${r.players} spelare från träningen. Lägg in målen och godkänn.` : "Inget sparat lag – lägg in laget och målen, och godkänn.",
-        duration: 6000,
+      toast.success(`Matchen är tillagd (${white}–${green})`, {
+        description: r.players
+          ? `${r.players} spelare från träningen. Målskyttar kan fyllas i nu eller senare.`
+          : "Inget sparat lag – lägg in det i Redigera uppställning. Målskyttar kan fyllas i nu eller senare.",
+        duration: 7000,
       });
       reset();
       onCreated(r.id);
@@ -57,7 +63,7 @@ export function AddMatchDialog({ open, onClose, onCreated }: { open: boolean; on
       toast.error("Kunde inte lägga till matchen", { description: (e as Error).message });
     }
   };
-  const reset = () => { setPicked(null); setDate(""); setTime(""); setLocation(""); setMinutes(""); };
+  const reset = () => { setPicked(null); setDate(""); setTime(""); setLocation(""); setMinutes(""); setWhite(""); setGreen(""); };
 
   const input = "w-full bg-[#111] border border-white/10 rounded-xl px-4 py-2.5 text-[#ECEDEE] text-sm";
   return (
@@ -67,7 +73,7 @@ export function AddMatchDialog({ open, onClose, onCreated }: { open: boolean; on
           <DialogTitle className="text-[#ECEDEE] text-center">Lägg till match</DialogTitle>
         </DialogHeader>
         <p className="text-xs text-white/55 text-center -mt-1">
-          För en match som inte sparades i Score Tracker. Dag, tid, hall och lag fylls i från träningen; resultat och målskyttar lägger du in efteråt.
+          För en match som inte sparades i Score Tracker. Dag, tid, hall, längd och lag fylls i från träningen – du anger resultatet. Målskyttar kan fyllas i senare.
         </p>
 
         <div className="space-y-1.5">
@@ -114,11 +120,27 @@ export function AddMatchDialog({ open, onClose, onCreated }: { open: boolean; on
               <label className="text-[#9BA1A6] text-xs font-medium block mb-1">Matchlängd (min)</label>
               <input value={minutes} onChange={(e) => setMinutes(e.target.value.replace(/\D/g, "").slice(0, 3))} inputMode="numeric" placeholder="T.ex. 60" className={input} />
             </div>
+            <div>
+              <label className="text-[#9BA1A6] text-xs font-medium block mb-1">Resultat</label>
+              <div className="flex items-center gap-2">
+                <div className="flex-1 text-center">
+                  <input value={white} onChange={(e) => setWhite(e.target.value.replace(/\D/g, "").slice(0, 2))} inputMode="numeric" placeholder="0" aria-label="Vitas mål"
+                    className="w-full bg-white/90 text-[#1a1a1a] font-bold text-2xl text-center rounded-xl py-2" />
+                  <span className="text-[11px] text-white/55">Vita</span>
+                </div>
+                <span className="text-white/40 text-xl pb-5">–</span>
+                <div className="flex-1 text-center">
+                  <input value={green} onChange={(e) => setGreen(e.target.value.replace(/\D/g, "").slice(0, 2))} inputMode="numeric" placeholder="0" aria-label="Grönas mål"
+                    className="w-full bg-[#337931] text-white font-bold text-2xl text-center rounded-xl py-2 placeholder:text-white/50" />
+                  <span className="text-[11px] text-white/55">Gröna</span>
+                </div>
+              </div>
+            </div>
             {picked === "other" && <p className="text-[10px] text-white/35">Finns ett sparat lag för just den dagen och tiden används det, annars lägger du in laget i Redigera uppställning.</p>}
             {selected && !selected.players && <p className="text-[10px] text-white/35">Laget sparades inte för den här träningen – lägg in det i Redigera uppställning.</p>}
             <button onClick={create} disabled={!valid || addLater.isPending}
               className="w-full py-2.5 rounded-xl text-sm font-semibold bg-[#56c653]/20 border border-[#56c653]/40 text-[#56c653] disabled:opacity-40">
-              {addLater.isPending ? "Lägger till …" : "Lägg till och fyll i målen"}
+              {addLater.isPending ? "Lägger till …" : "Lägg till matchen"}
             </button>
           </div>
         )}
