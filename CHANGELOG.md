@@ -7,6 +7,16 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.25.0 – 2026-11-29
+
+- **Anmälda på laget.se som inte finns i truppen** visas efter synken i rutan *Anmälda som inte finns i truppen*. För varje namn väljer man:
+  - **Ny spelare i truppen** (med position) – läggs till utan lag och som anmäld, med grått namn tills personen kopplas i medlemsregistret.
+  - **Samma som …** en befintlig spelare, även inaktiv (kommer då tillbaka i truppen). Laget.se-namnet sparas på spelaren, så att det matchar i fortsättningen.
+  - **Hoppa över den här gången.**
+  Liknande namn föreslås (smeknamn, mellannamn, stavfel – t.ex. Kalle/Karl Anka, Oskar Kvenås/Oskar Brännholm Kvenås). Ett tydligt förslag är förvalt, annars Ny spelare. Efter Spara hämtas anmälningarna igen och alla blir markerade som anmälda.
+- **Laget.se-namnet används nu i Lineup och Auto-lag** (tidigare bara vid import).
+- **Auto-lag:** okända namn nämns i mejlet ("Anmälda på laget.se som inte finns i truppen"). Bara okända namn gör inte om laget.
+
 ## 3.24.2 – 2026-11-29
 
 - **Kampanjbidrag visar spelarens nuvarande namn och tröjnummer:** ett bidrag som är kopplat till en spelare (valde sig själv i truppen) hämtar namn och nummer från truppen, inte det som gällde vid uppladdningen. Byts numret syns det nya direkt i Media → Kampanj → Hämta bidrag. Bidrag utan koppling behåller det som skrevs in.

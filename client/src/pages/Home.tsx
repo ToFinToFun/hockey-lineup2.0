@@ -64,6 +64,7 @@ import { Link, useLocation, useSearch } from "wouter";
 import { SettingsModal } from "@/components/SettingsModal";
 import { AutoLineupModal } from "@/components/AutoLineupModal";
 import { matchRegisteredPlayers, matchDeclinedPlayers, fetchAttendanceFromApi, updateAttendanceOnLaget } from "@/lib/laget";
+import { LagetNamesDialog } from "@/components/LagetNamesDialog";
 import { createPortal } from "react-dom"; // används av PlayerList context-meny
 import { snapCenterToCursor } from "@dnd-kit/modifiers";
 import { useSwipe } from "@/hooks/useSwipe";
@@ -1260,6 +1261,26 @@ function LineupBoard({ matchEditId }: { matchEditId: number | null }) {
     });
   }, []);
 
+  // Anmälda på laget.se som inte finns i truppen: bekräftas i en ruta (ny spelare / samma som …).
+  // Varje namn frågas en gång per evenemang och session; Synka-knappen frågar alltid igen.
+  const [lagetNames, setLagetNames] = useState<string[]>([]);
+  const promptedLaget = useRef<Set<string>>(new Set());
+  /** Efter bekräftelsen: vänta tills spelarna finns i truppen (servern laddar om laget), synka sedan om */
+  const afterLagetNames = useCallback((ids: string[]) => {
+    setLagetNames([]);
+    const started = Date.now();
+    const tick = () => {
+      const inDoc = new Set([...availablePlayersRef.current, ...Object.values(lineupRef.current)].map((p) => p.id));
+      if (ids.every((id) => inDoc.has(id)) && Date.now() - started > 1200 || Date.now() - started > 8000) {
+        void handleBulkRegisterRef.current?.(true);
+        return;
+      }
+      setTimeout(tick, 400);
+    };
+    setTimeout(tick, 400);
+  }, []);
+  const handleBulkRegisterRef = useRef<((force?: boolean) => Promise<unknown>) | null>(null);
+
   // Hämta anmälningar från laget.se via backend-API och markera matchade spelare
   const handleBulkRegister = useCallback(async (forceRefresh = false): Promise<{ matched: number; declined?: number; unmatched: string[]; unmatchedDeclined?: string[]; changes?: string[]; eventTitle?: string; eventDate?: string; eventTime?: string; eventEndTime?: string; eventLocation?: string; error?: string; noEvent?: boolean }> => {
     // Sparad match: anmälningarna gäller dagens match och hämtas inte
@@ -1291,6 +1312,11 @@ function LineupBoard({ matchEditId }: { matchEditId: number | null }) {
         lineupRef.current
       );
       const matchedSet = new Set(matchedIds);
+      const freshNames = unmatchedNames.filter((n) => !promptedLaget.current.has(`${data.eventDate}|${n}`));
+      if (freshNames.length) {
+        for (const n of freshNames) promptedLaget.current.add(`${data.eventDate}|${n}`);
+        setLagetNames((prev) => [...new Set([...prev, ...freshNames])]);
+      }
 
       // Matcha avböjda spelare
       const declinedResult = matchDeclinedPlayers(
@@ -1339,6 +1365,8 @@ function LineupBoard({ matchEditId }: { matchEditId: number | null }) {
       return { matched: 0, unmatched: [], error: err.message || "Kunde inte hämta data" };
     }
   }, []);
+
+  handleBulkRegisterRef.current = handleBulkRegister;
 
   // Spåra vilka spelare som synkas just nu
   const [syncingPlayerIds, setSyncingPlayerIds] = useState<Set<string>>(new Set());
@@ -1670,6 +1698,7 @@ function LineupBoard({ matchEditId }: { matchEditId: number | null }) {
   const syncReceiptTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handleSyncAttendance = async () => {
     if (syncingAttendance) return;
+    promptedLaget.current.clear(); // överhoppade namn frågas igen
     setSyncingAttendance(true);
     setSyncReceipt(null);
     try {
@@ -2618,6 +2647,9 @@ function LineupBoard({ matchEditId }: { matchEditId: number | null }) {
         onChange={(next, name) => { applySetup(next, name); void fetchAttendanceFromApi(true).catch(() => undefined); }} />
 
       {/* Bekäftelsedialog för Rensa */}
+
+      {/* Anmälda på laget.se som inte finns i truppen */}
+      <LagetNamesDialog names={lagetNames} onClose={() => setLagetNames([])} onDone={afterLagetNames} />
 
       {/* Mobile Roster Drawer */}
       {isMobile && (

@@ -270,6 +270,50 @@ export const appRouter = router({
       return withExternalEvent(fromApp ? await appAttendance() : await fetchAttendance());
     }),
 
+    /**
+     * Anmälda på laget.se som inte finns i truppen (bekräftat i Lineup): ny spelare,
+     * eller samma person som en befintlig spelare (laget.se-namnet sparas på spelaren,
+     * och en inaktiv spelare kommer tillbaka i truppen). Anmälan sätts när Lineup synkar om.
+     */
+    resolveNames: lineupProcedure
+      .input(z.object({
+        items: z.array(z.discriminatedUnion("action", [
+          z.object({ action: z.literal("new"), lagetName: z.string().trim().min(1).max(120), position: z.enum(["MV", "B", "C", "F", "IB"]) }),
+          z.object({ action: z.literal("link"), lagetName: z.string().trim().min(1).max(150), playerId: z.string().min(1).max(64) }),
+        ])).min(1).max(30),
+      }))
+      .mutation(async ({ input }) => {
+        const { createPlayer, updatePlayers } = await import("./playersDb");
+        const { plainName } = await import("../shared/nameMatch");
+        const registry = await getRegistryMap();
+        const created: string[] = [], linked: string[] = [];
+        const updates: Array<{ id: string; fields: { lagetName?: string; active?: boolean } }> = [];
+        for (const it of input.items) {
+          if (it.action === "link") {
+            const row = registry.get(it.playerId);
+            if (!row) throw new TRPCError({ code: "NOT_FOUND", message: `Spelaren finns inte (${it.lagetName})` });
+            const fields: { lagetName?: string; active?: boolean } = {};
+            if (plainName(row.name) !== plainName(it.lagetName)) fields.lagetName = it.lagetName;
+            if (!row.active) fields.active = true;
+            if (Object.keys(fields).length) updates.push({ id: row.id, fields });
+            linked.push(row.id);
+            continue;
+          }
+          // Finns redan någon som heter exakt så (t.ex. dubbeltryck): ingen dubblett
+          const same = [...registry.values()].find((r) => plainName(r.name) === plainName(it.lagetName) || plainName(r.lagetName) === plainName(it.lagetName));
+          if (same) {
+            if (!same.active) updates.push({ id: same.id, fields: { active: true } });
+            linked.push(same.id);
+            continue;
+          }
+          // Skapad i appen: aldrig medlem eller kopplad – kopplas i registret när personen blir medlem
+          const row = await createPlayer({ name: it.lagetName, position: it.position, isMember: false, externalId: null, active: true });
+          created.push(row.id);
+        }
+        if (updates.length) await updatePlayers(updates);
+        return { created, linked };
+      }),
+
     /** Ändra en spelares deltagarstatus på laget.se */
     updateAttendance: lineupProcedure
       .input(

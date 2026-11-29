@@ -169,14 +169,18 @@ export async function autoLineupTick(now = new Date()): Promise<void> {
       return;
     }
     const roster = doc.players.filter((p) => !isOpponentPlayerId(p.id));
-    const reg = new Set(matchRegisteredPlayers(att.registeredNames, roster, doc.lineup).matchedIds);
+    const regMatch = matchRegisteredPlayers(att.registeredNames, roster, doc.lineup);
+    const reg = new Set(regMatch.matchedIds);
+    // Anmälda på laget.se som inte finns i truppen – läggs till (eller kopplas) när någon synkar i Lineup
+    const unknown = regMatch.unmatchedNames;
+    const unknownLine = unknown.length ? `<b>Anmälda på laget.se som inte finns i truppen:</b> ${unknown.join(", ")}. Synka anmälningarna i Lineup för att lägga till eller koppla dem.` : "";
     // "Kommer" satt bara i appen (finns inte på laget.se) räknas som anmäld för samma evenemang
     for (const p of [...roster, ...Object.values(doc.lineup)]) {
       if (p.isRegistered && p.registeredLocal !== undefined && (p.registeredLocal === "" || p.registeredLocal === att.eventDate)) reg.add(p.id);
     }
     const dec = new Set(matchDeclinedPlayers(att.declinedNames ?? [], roster, doc.lineup).matchedIds);
     const mm = findMismatch(doc.lineup, reg, dec, roster);
-    const hasMismatch = mm.missing.length > 0 || mm.notComing.length > 0;
+    const hasMismatch = mm.missing.length > 0 || mm.notComing.length > 0 || unknown.length > 0;
     if (!hasMismatch) {
       await save({ summary: "Uppställningen stämde med anmälningarna." });
       return;
@@ -187,7 +191,8 @@ export async function autoLineupTick(now = new Date()): Promise<void> {
     const lineupUrl = `${appUrl()}/lineup`;
     const when = att.eventTime ? ` ${att.eventTime}` : "";
 
-    if (cfg.enabled && !published) {
+    // Bara okända namn (inga spelare att flytta): inget görs om, det mejlas
+    if (cfg.enabled && !published && (mm.missing.length > 0 || mm.notComing.length > 0)) {
       const r = await rebuildLineup(reg, dec);
       const summary = `Laget skapades automatiskt: ${r.placed} anmälda fördelade (${teamName("white")} ${r.teamA}, ${teamName("green")} ${r.teamB}).`;
       await save({ autoCreated: true, summary });
@@ -196,6 +201,7 @@ export async function autoLineupTick(now = new Date()): Promise<void> {
         `${r.placed} spelare placerade: ${teamName("white")} ${r.teamA}, ${teamName("green")} ${r.teamB}.`,
         mm.missing.length ? `Anmälda som saknades: ${names(mm.missing)}.` : "",
         mm.notComing.length ? `Togs bort (inte anmälda): ${names(mm.notComing.map((x) => x.player))}.` : "",
+        unknownLine,
         "Ändra gärna i Lineup – det går att ångra med Ångra-knappen på varje enhet som var öppen.",
       ].filter(Boolean), { href: lineupUrl, label: "Öppna Lineup" });
       await notify("autoLineup", { subject: `Laget skapades automatiskt (${r.placed} spelare)`, ...m });
@@ -206,9 +212,10 @@ export async function autoLineupTick(now = new Date()): Promise<void> {
     const m = mailLayout("Uppställningen stämmer inte med anmälningarna", [
       mm.missing.length ? `<b>Anmälda som saknas i uppställningen:</b> ${names(mm.missing)}.` : "",
       mm.notComing.length ? `<b>I uppställningen men inte anmälda:</b> ${mm.notComing.map((x) => `${x.player.name}${x.declined ? " (återbud)" : " (inte svarat)"}`).join(", ")}.` : "",
+      unknownLine,
       published ? "Laget är redan publicerat – ändra i Lineup och publicera om vid behov." : cfg.enabled ? "" : "Auto-lag är avstängt, så inget har ändrats.",
     ].filter(Boolean), { href: lineupUrl, label: "Öppna Lineup" });
-    await notify("lineupMismatch", { subject: `Uppställningen stämmer inte (${mm.missing.length} saknas, ${mm.notComing.length} kommer inte)`, ...m });
+    await notify("lineupMismatch", { subject: `Uppställningen stämmer inte (${mm.missing.length + unknown.length} saknas, ${mm.notComing.length} kommer inte)`, ...m });
     await save({ summary: "Avvikelse mejlad." });
   } catch (err) {
     console.error("[autoLineup]", err);

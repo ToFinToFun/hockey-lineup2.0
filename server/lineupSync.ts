@@ -69,6 +69,8 @@ function toPlayer(row: PlayerRow, attendance: Stored["attendance"]): Player {
     isMember: row.isMember,
     // Kopplad till sajtens medlemsregister: namn/nummer låsta och kan inte tas bort ur truppen
     ...(row.externalId && membershipManaged() ? { registerLinked: true } : {}),
+    // Namnet på laget.se när det skiljer sig – anmälningarna matchas även mot det (läses bara)
+    ...(row.lagetName ? { lagetName: row.lagetName } : {}),
     ...(row.teamColor ? { teamColor: row.teamColor as Player["teamColor"] } : {}),
     ...(row.captainRole ? { captainRole: row.captainRole as Player["captainRole"] } : {}),
     ...(status === "registered" ? { isRegistered: true } : {}),
