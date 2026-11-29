@@ -13,7 +13,7 @@
 import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { createHash } from "crypto";
 import { getDb } from "./db";
-import { campaignEntries, mediaThemes } from "../drizzle/schema";
+import { campaignEntries, mediaThemes, players } from "../drizzle/schema";
 import { serverCanvas } from "./serverCanvas";
 
 export const CAMPAIGN_LIMITS = {
@@ -108,22 +108,30 @@ export async function addEntry(input: { themeId: number; playerId: string | null
   return { ok: true, id: Number((res as { insertId: number }).insertId) };
 }
 
+/**
+ * Namn och nummer: spelarens nuvarande (truppen/registret) om bidraget är kopplat till
+ * en spelare – ett byte av tröjnummer efter uppladdningen syns då direkt. Annars det
+ * som skrevs in vid uppladdningen.
+ */
 const listCols = {
-  id: campaignEntries.id, playerId: campaignEntries.playerId, name: campaignEntries.name, number: campaignEntries.number,
+  id: campaignEntries.id, playerId: campaignEntries.playerId,
+  name: sql<string>`coalesce(${players.name}, ${campaignEntries.name})`,
+  number: sql<string | null>`case when ${players.id} is not null then nullif(${players.number}, '') else ${campaignEntries.number} end`,
   width: campaignEntries.width, height: campaignEntries.height, createdAt: campaignEntries.createdAt,
 };
 
 /** Den här enhetens bidrag (nyast först) */
 export async function myEntries(themeId: number, deviceKey: string) {
   const db = await requireDb();
-  return db.select(listCols).from(campaignEntries)
+  return db.select(listCols).from(campaignEntries).leftJoin(players, eq(players.id, campaignEntries.playerId))
     .where(and(eq(campaignEntries.themeId, themeId), eq(campaignEntries.device, hash(`d:${deviceKey}`)))).orderBy(desc(campaignEntries.createdAt));
 }
 
 /** Alla bidrag (för Media), äldst först så att före/efter blir rätt */
 export async function allEntries(themeId: number) {
   const db = await requireDb();
-  return db.select(listCols).from(campaignEntries).where(eq(campaignEntries.themeId, themeId)).orderBy(asc(campaignEntries.createdAt));
+  return db.select(listCols).from(campaignEntries).leftJoin(players, eq(players.id, campaignEntries.playerId))
+    .where(eq(campaignEntries.themeId, themeId)).orderBy(asc(campaignEntries.createdAt));
 }
 
 /** Bilden – för styrelsen, eller för enheten som laddade upp den (deviceKey) */

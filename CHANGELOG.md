@@ -7,6 +7,10 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.24.2 – 2026-11-29
+
+- **Kampanjbidrag visar spelarens nuvarande namn och tröjnummer:** ett bidrag som är kopplat till en spelare (valde sig själv i truppen) hämtar namn och nummer från truppen, inte det som gällde vid uppladdningen. Byts numret syns det nya direkt i Media → Kampanj → Hämta bidrag. Bidrag utan koppling behåller det som skrevs in.
+
 ## 3.24.1 – 2026-11-29
 
 - **Lägg till match – resultatet anges direkt:** Vita–Gröna fylls i tillsammans med dag, tid, hall och längd, och matchen räknas direkt. Målen sparas utan målskytt och kan fyllas i senare i Redigera (eller lämnas okända). Ordningen på målen är okänd, så vinnarens mål läggs först – då hamnar ingen påhittad vändning i statistiken.
