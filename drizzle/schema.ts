@@ -624,3 +624,22 @@ export const pollVotes = mysqlTable("poll_votes", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, (t) => [uniqueIndex("poll_votes_device").on(t.pollId, t.device), index("poll_votes_member").on(t.pollId, t.memberId)]);
+
+// ─── Lag per träning ─────────────────────────────────────────────────────────
+// Uppställningen som gällde vid varje träning (sparas av servern under träningen).
+// Används när en match sparas utan lag från telefonen och när en match läggs in i efterhand.
+
+export const trainingLineups = mysqlTable("training_lineups", {
+  id: int("id").autoincrement().primaryKey(),
+  /** Träningens dag och starttid (lokal tid), "YYYY-MM-DD" och "HH:MM" */
+  eventDate: varchar("eventDate", { length: 10 }).notNull(),
+  eventTime: varchar("eventTime", { length: 5 }).notNull(),
+  endTime: varchar("endTime", { length: 5 }),
+  location: varchar("location", { length: 120 }),
+  /** Laget (lagnamn, formation, plats → spelare, matchtyp) – utan resten av truppen */
+  lineup: json("lineup").$type<Record<string, unknown>>().notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => [uniqueIndex("training_lineups_event").on(t.eventDate, t.eventTime)]);
+
+export type TrainingLineupRow = typeof trainingLineups.$inferSelect;

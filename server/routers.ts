@@ -45,6 +45,7 @@ import { scoreLineupView } from "./scoreLineupView";
 import { getAllMatchesIncludingUnreviewed, setMatchReport, saveMatch } from "./scoreDb";
 import { matchName } from "../shared/matchTiming";
 import type { TrpcContext } from "./_core/context";
+import { setPlayingLineupSource, hasTeam, trainingAt } from "./trainingLineups";
 import { setLiveAutoEndHandler, currentSession, startLive, pushLive, endLive, endLiveNow, dismissLive, autoEndAt, removeAt, touchViewer, watchingNow, sendHeart, postComment, listComments, hideComment, getLiveConfig, setLiveConfig, isLive, isAfter, viewerCode } from "./liveMatch";
 import { getLineupContext, saveLineupContext } from "./lineupContexts";
 import { opponentPlayerId, isOpponentPlayerId, INTERNAL_SETUP } from "../shared/matchSetup";
@@ -1587,6 +1588,19 @@ publicScoreState = (ctx) => appRouter.createCaller(ctx).lineup.scoreState();
  * eller efter 90 min utan uppdatering): matchen sparas i matchhistoriken som
  * väntande och "ej avslutad", med uppställningen och livesiffrorna. Avslutas därifrån.
  */
+/** Laget som Score Tracker använder (som för inloggade) – sparas per träning, se trainingLineups.ts */
+setPlayingLineupSource(async () => {
+  const lock = await getActiveLock().catch(() => null);
+  const { doc } = await getLineupSnapshot();
+  let state = lock ? lock.doc : doc;
+  // Lineup står på en extern match längre fram: dagens internmatch gäller
+  if (!lock && state.setup?.mode === "external") {
+    const lag = await lagetEvent().catch(() => null);
+    if (!externalIsNext(state.setup, lag?.date)) state = await internalScoreState(state);
+  }
+  return state;
+});
+
 setLiveAutoEndHandler(async (s) => {
   if (s.goals.length === 0 && s.whiteScore === 0 && s.greenScore === 0) return null;
   const lock = await getActiveLock().catch(() => null);
@@ -1608,7 +1622,8 @@ setLiveAutoEndHandler(async (s) => {
     plannedMinutes: timing.plannedMinutes,
     opponentId: state.setup?.mode === "external" ? state.setup.opponentId ?? null : null,
     matchEndTime: timing.matchEndTime,
-    lineup: state as never,
+    // Laget från Lineup, annars det som sparades under träningen
+    lineup: (hasTeam(state) ? state : (await trainingAt(timing.matchStartTime).catch(() => null))?.team ?? state) as never,
   });
   await setMatchReport(id, { live: { viewers: s.uniqueViewers, hearts: s.hearts, unfinished: true } } as never);
   await unlockLineup().catch(() => undefined);

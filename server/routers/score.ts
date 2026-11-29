@@ -7,11 +7,13 @@ import { resolvePeriods, toMonthDay, type MonthDayPeriods } from "../../shared/p
 import { getCurrentPeriods } from "../periodsConfig";
 import { scheduleLiveProfileRefresh } from "../cardProfile";
 import { unlockLineup } from "../lineupLock";
+import { hasTeam, trainingAt, listTrainingsWithoutMatch } from "../trainingLineups";
 import { isOpponentPlayerId, opponentPlayerDbId } from "../../shared/matchSetup";
 import { setStoredOpponentLineup } from "../opponentLinks";
 import { saveNewOpponentScorers } from "../opponents";
 import { lastLiveStats } from "../liveMatch";
 import { enrichMatchTime } from "../recentEvents";
+import { eventStartDate, matchName } from "../../shared/matchTiming";
 import { notifyLater, mailLayout } from "../notifications";
 import { ENV } from "../_core/env";
 import { TRPCError } from "@trpc/server";
@@ -206,6 +208,10 @@ export const scoreRouter = router({
           location: input.location || null,
           plannedMinutes: input.plannedMinutes ?? null,
         });
+        // Inget lag från telefonen: laget som sparades under träningen (och dess hall och längd)
+        const training = hasTeam(input.lineup) && timing.location && timing.plannedMinutes
+          ? null : await trainingAt(timing.matchStartTime).catch(() => null);
+        const lineup = hasTeam(input.lineup) ? input.lineup : training?.team ?? input.lineup ?? null;
         await saveMatch({
           // Styrelsens matcher godkänns direkt, övriga väntar på granskning.
           reviewStatus,
@@ -215,12 +221,12 @@ export const scoreRouter = router({
           teamGreenScore: input.teamGreenScore,
           goalHistory: input.goalHistory ?? null,
           matchStartTime: timing.matchStartTime,
-          location: timing.location,
+          location: timing.location ?? training?.location ?? null,
           opponentId: input.opponentId ?? null,
-          plannedMinutes: timing.plannedMinutes,
+          plannedMinutes: timing.plannedMinutes ?? training?.plannedMinutes ?? null,
           matchEndTime: timing.matchEndTime,
           createdAt: input.createdAt ? new Date(input.createdAt) : undefined,
-          lineup: input.lineup ?? null,
+          lineup,
         });
         scheduleLiveProfileRefresh(); // profilkort med statistik ritas om i bakgrunden
         await unlockLineup().catch(() => undefined); // matchen avslutad – laget låses upp
@@ -263,6 +269,57 @@ export const scoreRouter = router({
     pendingCount: moduleProcedure("matches").query(async () => {
       return { count: await countPendingMatches() };
     }),
+
+    /**
+     * Träningar utan sparad match (senaste 60 dagarna) – Lägg till match i efterhand.
+     * Dag, tid, hall, längd och lagets storlek; laget sparades av servern under träningen.
+     */
+    trainingsWithoutMatch: moduleProcedure("matches").query(async () => {
+      const starts = (await getAllMatchesIncludingUnreviewed())
+        .filter((m) => m.reviewStatus !== "rejected")
+        .map((m) => new Date((m.matchStartTime ?? m.matchEndTime ?? m.createdAt) as unknown as string));
+      return (await listTrainingsWithoutMatch(starts)).map((t) => ({
+        date: t.date, time: t.time, endTime: t.endTime, location: t.location, plannedMinutes: t.plannedMinutes,
+        players: t.team ? Object.keys(t.team.lineup).length : 0,
+        external: t.team?.setup?.mode === "external",
+      }));
+    }),
+
+    /**
+     * Lägg till en match i efterhand (Score Tracker användes inte, eller matchen sparades aldrig).
+     * Laget från träningen om det finns. Resultat och målskyttar läggs in i Redigera;
+     * matchen väntar på godkännande så att den inte räknas som 0–0 under tiden.
+     */
+    addLater: moduleProcedure("matches")
+      .input(z.object({
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        time: z.string().regex(/^\d{2}:\d{2}$/),
+        location: z.string().trim().max(120).optional(),
+        plannedMinutes: z.number().int().min(10).max(240).nullable().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const start = eventStartDate(input.date, input.time);
+        if (!start) throw new TRPCError({ code: "BAD_REQUEST", message: "Ogiltig dag eller tid" });
+        if (start.getTime() > Date.now()) throw new TRPCError({ code: "BAD_REQUEST", message: "Matchen har inte spelats än" });
+        const training = await trainingAt(start).catch(() => null);
+        const minutes = input.plannedMinutes ?? training?.plannedMinutes ?? null;
+        const team = training?.team ?? null;
+        const id = await saveMatch({
+          reviewStatus: "pending",
+          reviewedAt: null,
+          name: matchName(start, 0, 0),
+          teamWhiteScore: 0,
+          teamGreenScore: 0,
+          goalHistory: [],
+          matchStartTime: start,
+          location: input.location?.trim() || training?.location || null,
+          opponentId: team?.setup?.mode === "external" ? team.setup.opponentId ?? null : null,
+          plannedMinutes: minutes,
+          matchEndTime: new Date(start.getTime() + (minutes ?? 60) * 60_000),
+          lineup: team as never,
+        });
+        return { id, players: team ? Object.keys(team.lineup).length : 0 };
+      }),
 
     /** Godkänn eller avvisa matcher. Bara godkända räknas i statistiken. */
     /** Avsluta en match som sparades automatiskt från live ("ej avslutad"): godkänns och markeringen tas bort */

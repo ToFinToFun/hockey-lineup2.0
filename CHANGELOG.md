@@ -7,6 +7,13 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.24.0 – 2026-11-29
+
+- **Laget sparas vid varje träning:** från 15 minuter före start till 30 minuter efter slut sparar servern laget som Score Tracker använder (låst efter publicerad nyhet, annars Lineup), med dag, tid, hall och längd. Byten under träningen följer med; ett tomt lag skriver aldrig över det sparade.
+- **Telefonen går först:** laget som Score Tracker sparade under matchen används som förut. Saknas det (en annan telefon, rensad app, live som avslutades automatiskt) får matchen träningens sparade lag, hall och längd.
+- **Matchhistorik → + Lägg till match:** för en match som aldrig sparades. Välj bland träningarna de senaste 60 dagarna som saknar match (eller Annan dag) – dag, tid, hall, längd och lag fylls i. Matchen öppnas i Redigera för resultat och målskyttar och väntar på godkännande, så att den inte räknas som 0–0 under tiden. Finns inget sparat lag läggs det in i Redigera uppställning.
+- Rutan för en match som väntar säger nu "Väntar på godkännande" (inte "Sparad utan inloggning").
+
 ## 3.23.1 – 2026-11-29
 
 - **Match som avslutas senare får rätt lag, dag och hall:** Score Tracker sparar laget och träningen med matchen på telefonen vid första målet, och laget följer ändringar under matchen (men ersätts aldrig av ett tomt lag). Trycks Avsluta först dagen efter används ändå dem – tidigare fick matchen laget och tiden som gällde när den sparades (t.ex. "onsdag 12:00" utan spelare). Utan nät vid första målet sparas tiden för målet, och servern kopplar matchen till rätt träning när den laddas upp.

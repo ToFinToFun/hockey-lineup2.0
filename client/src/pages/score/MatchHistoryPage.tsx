@@ -14,6 +14,7 @@ import { useLocation, useSearch } from "wouter";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ArrowLeft, Trash2, Trophy, Clock, Target, Search, Filter, X, Pencil, GripVertical, Plus, ChevronDown, Users, UserCheck, CheckSquare, Square, XCircle, Share2, Star } from "lucide-react";
 import { MatchReportModal, type ReportMatch } from "@/components/score/MatchReportModal";
+import { AddMatchDialog } from "@/components/score/AddMatchDialog";
 import { starCandidates, autoStars, starLine } from "@/lib/starsOfGame";
 import { toast } from "sonner";
 
@@ -125,6 +126,8 @@ export default function MatchHistoryPage({ onBack }: MatchHistoryPageProps) {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkDeleteDialog, setBulkDeleteDialog] = useState(false);
+  // Lägg till en match i efterhand (sparades aldrig i Score Tracker)
+  const [addOpen, setAddOpen] = useState(false);
   const [exportMatchData, setExportMatchData] = useState<any>(null);
 
   // Toggle selection
@@ -518,6 +521,14 @@ export default function MatchHistoryPage({ onBack }: MatchHistoryPageProps) {
               <span className="text-[#9BA1A6] text-sm">
                 {filteredMatches.length}{matches && filteredMatches.length !== matches.length ? ` / ${matches.length}` : ""} matcher
               </span>
+              <button
+                onClick={() => setAddOpen(true)}
+                className="text-[#9BA1A6] hover:text-[#ECEDEE] transition-colors p-1"
+                title="Lägg till match i efterhand"
+                aria-label="Lägg till match"
+              >
+                <Plus size={18} />
+              </button>
               {matches && matches.length > 0 && (
                 <button
                   onClick={() => setSelectionMode(true)}
@@ -1083,7 +1094,7 @@ export default function MatchHistoryPage({ onBack }: MatchHistoryPageProps) {
                 <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-2">
                   <p className="text-amber-300 text-xs text-center">
                     {selectedMatchData.reviewStatus === "pending"
-                      ? "Sparad utan inloggning – räknas inte i statistiken förrän den godkänts."
+                      ? "Väntar på godkännande – räknas inte i statistiken förrän den godkänts."
                       : "Avvisad – räknas inte i statistiken."}
                   </p>
                   <div className="flex gap-2">
@@ -1197,6 +1208,16 @@ export default function MatchHistoryPage({ onBack }: MatchHistoryPageProps) {
       </Dialog>
 
       {/* Edit Dialog */}
+      <AddMatchDialog
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        onCreated={(id) => {
+          setAddOpen(false);
+          // Den nya matchen öppnas i Redigera när listan hämtats om
+          void refetch().then(() => navigate(`/history?edit=${id}`, { replace: true }));
+        }}
+      />
+
       <Dialog open={editDialog !== null} onOpenChange={(open) => { if (!open) setEditDialog(null); }}>
         <DialogContent className="bg-[#161616] border-white/10 max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>

@@ -21,6 +21,7 @@ import { loadClub } from "../clubConfig";
 import { getClubAsset } from "../clubAssets";
 import { getOpponentLogo } from "../opponents";
 import { startAutoNewsSchedule } from "../autoNews";
+import { startTrainingLineupSchedule } from "../trainingLineups";
 import { startAutoLineupSchedule } from "../autoLineup";
 import { startExternalSchedule } from "../externalSources";
 import { getMediaPhoto, getPostPhoto } from "../mediaPosts";
@@ -292,6 +293,7 @@ async function startServer() {
     startLiveProfileSchedule();
     // Automatisk nyhet till laget.se (gör bara något om den är påslagen)
     startAutoNewsSchedule();
+    startTrainingLineupSchedule();
     startAutoLineupSchedule();
     // SHL-tabell och matcher (bara med API-nyckel under Inställningar → Externa källor)
     startExternalSchedule();
