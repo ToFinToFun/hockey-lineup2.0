@@ -507,7 +507,10 @@ function LineupBoard({ matchEditId }: { matchEditId: number | null }) {
     if (editMatch.opponentId != null && !opponentsQ.data) return;
     const roster = [...rosterQ.data.players, ...Object.values(rosterQ.data.lineup)] as Player[];
     const oppName = opponentsQ.data?.find((o) => o.id === editMatch.opponentId)?.name ?? null;
-    const doc = buildMatchEditDoc(editMatch, roster, oppName);
+    const doc = buildMatchEditDoc(editMatch, roster, oppName, {
+      a: rosterQ.data.teamAConfig as TeamConfig | undefined,
+      b: rosterQ.data.teamBConfig as TeamConfig | undefined,
+    });
     matchOriginal.current = doc;
     writeDoc(doc);
   }, [editMatch, rosterQ.data, opponentsQ.data]); // eslint-disable-line react-hooks/exhaustive-deps

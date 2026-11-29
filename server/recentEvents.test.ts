@@ -15,6 +15,10 @@ describe("matchens tid och plats från träningen", () => {
     expect(pickEvent([early, tue], d("2026-10-06T22:20:00"), d("2026-10-06T23:20:00"))).toEqual(tue);
   });
 
+  it("matchen sparas dagen efter: träningen hittas från första målet, inte från när den sparades", () => {
+    expect(pickEvent([thu, tue], d("2026-10-06T22:31:00"), d("2026-10-07T13:05:00"))).toEqual(tue);
+  });
+
   it("ingen träning inom 6 h före slutet: inget ändras", () => {
     expect(pickEvent([tue], null, d("2026-10-07T12:00:00"))).toBeNull();
     const m = { name: "x", teamWhiteScore: 1, teamGreenScore: 0, matchStartTime: null, matchEndTime: d("2026-10-07T12:00:00"), location: null, plannedMinutes: null };

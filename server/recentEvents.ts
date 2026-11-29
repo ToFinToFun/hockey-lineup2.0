@@ -50,15 +50,18 @@ export async function rememberEvent(ev: Partial<KnownEvent> | null | undefined):
 
 /**
  * Evenemanget som matchen hör till (exporteras för test): träningen som börjat
- * högst 6 h före matchens slut (eller börjar inom en halvtimme efter), närmast
- * den starttid klienten angav.
+ * högst 6 h före matchens start (eller börjar inom en halvtimme efter), närmast
+ * den starttid klienten angav. Utan starttid räknas från matchens slut.
+ * Starttiden går före sluttiden, så att en match som avslutas och sparas dagen
+ * efter ändå hamnar på rätt träning.
  */
 export function pickEvent(events: KnownEvent[], clientStart: Date | null, end: Date): KnownEvent | null {
+  const ref = clientStart && !Number.isNaN(clientStart.getTime()) ? clientStart : end;
   let best: { ev: KnownEvent; d: number } | null = null;
   for (const ev of events) {
     const s = eventStartDate(ev.date, ev.time);
     if (!s) continue;
-    const sinceStart = end.getTime() - s.getTime();
+    const sinceStart = ref.getTime() - s.getTime();
     if (sinceStart > 6 * 3600_000 || sinceStart < -30 * 60_000) continue;
     const d = Math.abs((clientStart ?? end).getTime() - s.getTime());
     if (!best || d < best.d) best = { ev, d };

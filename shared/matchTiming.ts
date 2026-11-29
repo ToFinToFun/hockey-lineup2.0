@@ -35,6 +35,21 @@ export function resolveMatchStart(
 }
 
 /**
+ * Starttiden när matchen sparas: räknas från första målet, inte från när Avsluta
+ * trycks. En match som avslutas (eller laddas upp) dagen efter hamnar då ändå på
+ * rätt träning – eller på första målets tid om ingen träning passar.
+ */
+export function resolveMatchStartFromGoals(
+  event: { eventDate?: string | null; eventTime?: string | null } | null | undefined,
+  firstGoalAt: string | null | undefined,
+  now = new Date()
+): { start: Date; source: "event" | "goal" | "estimate" } {
+  const g = firstGoalAt ? new Date(firstGoalAt) : null;
+  const ref = g && !Number.isNaN(g.getTime()) && g.getTime() <= now.getTime() ? g : now;
+  return resolveMatchStart(event, firstGoalAt, ref);
+}
+
+/**
  * Platsen från laget.se hör till matchen om evenemanget är samma dag som matchen
  * (eller kvällen innan, för matcher som avslutas efter midnatt) – oavsett om
  * starttiden togs från träningen, första målet eller uppskattades.
@@ -113,3 +128,34 @@ export function plannedMinutesFor(
   if (!ev || Math.abs(matchStart.getTime() - ev.getTime()) > 12 * 3600_000) return undefined;
   return trainingMinutes(event.eventTime, event.eventEndTime) ?? undefined;
 }
+
+/** "YYYY-MM-DD" i lokal tid */
+export function localDateString(d: Date): string {
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+/**
+ * Ny dag och/eller tid för en sparad match (Redigera match). Null = oförändrad.
+ * Sluttiden flyttas lika mycket som starttiden, så att matchens längd består.
+ * Okänd starttid (från första målet) behåller sina sekunder och förblir okänd
+ * om bara dagen ändras.
+ */
+export function movedMatchTime(
+  orig: { start: Date | string | null; end: Date | string | null; createdAt: Date | string },
+  date: string | null,
+  time: string | null
+): { start: Date; end: Date | null } {
+  const base = new Date((orig.start ?? orig.end ?? orig.createdAt) as string);
+  const dm = date?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const tm = time?.match(/^(\d{2}):(\d{2})$/);
+  const start = new Date(
+    dm ? +dm[1] : base.getFullYear(), dm ? +dm[2] - 1 : base.getMonth(), dm ? +dm[3] : base.getDate(),
+    tm ? +tm[1] : base.getHours(), tm ? +tm[2] : base.getMinutes(),
+    tm ? 0 : base.getSeconds(), tm ? 0 : base.getMilliseconds(),
+  );
+  const end = orig.end ? new Date(new Date(orig.end as string).getTime() + (start.getTime() - base.getTime())) : null;
+  return { start, end };
+}
+
+/** Automatiskt namn ("26-11-17 Tisdag 22:15 9-6")? Då följer det med när tiden ändras. */
+export const isAutoMatchName = (name: string) => /^\d{2}-\d{2}-\d{2} \S+ \d{2}:\d{2} \d+-\d+$/.test(name.trim());

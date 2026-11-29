@@ -12,7 +12,7 @@ import { IMAGES, COLORS, STORAGE_KEY, type GoalEvent, type MatchState } from "@/
 import { useSponsors, pickLeastShown, logoForName } from "@/lib/sponsors";
 import { useCampaignBadge } from "@/lib/campaignBadge";
 import { useWakeLock } from "@/hooks/useWakeLock";
-import { resolveMatchStart, matchName, eventLocationFor, plannedMinutesFor } from "@shared/matchTiming";
+import { resolveMatchStartFromGoals, matchName, eventLocationFor, plannedMinutesFor } from "@shared/matchTiming";
 import { matchSides, type SideInfo } from "@/lib/matchSides";
 import { defaultTeamNames, isTeamAWhite as teamAIsWhite, teamGenitive, teamName, teamSingular } from "@shared/teams";
 import { playGoalSound as playGoalSoundFx, playEndSignal, unlockAudio } from "@/lib/matchSounds";
@@ -23,6 +23,9 @@ import { trpc } from "@/lib/trpc";
 import { useLiveStatus, useLivePush } from "@/lib/liveBroadcast";
 import { queueMatch, isNetworkError } from "@/lib/offlineScore";
 import { toast } from "sonner";
+
+/** Laget följer ändringar i Lineup så här länge efter första målet – sedan är det låst */
+const FOLLOW_LINEUP_MS = 3 * 3600_000;
 
 interface MatchPageProps {
   lineupState: AppState | null;
@@ -81,6 +84,16 @@ export default function MatchPage({ lineupState }: MatchPageProps) {
   const [teamGreenScore, setTeamGreenScore] = useState(0);
   const [goalHistory, setGoalHistory] = useState<GoalEvent[]>([]);
   const [matchStartTime, setMatchStartTime] = useState<string | undefined>();
+  // Laget och träningen som matchen spelas i – sparas med matchen på telefonen, så att
+  // en match som avslutas senare (t.ex. dagen efter) inte får det lag och den tid som gäller då
+  const playedLineup = useRef<AppState | null>(null);
+  const playedEvent = useRef<MatchState["event"]>(null);
+  const [eventKnown, setEventKnown] = useState(false);
+  const forgetPlayed = () => {
+    playedLineup.current = null;
+    playedEvent.current = null;
+    setEventKnown(false);
+  };
   const [currentTime, setCurrentTime] = useState(new Date());
 
   // Modal states
@@ -209,6 +222,9 @@ export default function MatchPage({ lineupState }: MatchPageProps) {
         setTeamGreenScore(state.teamGreenScore);
         setGoalHistory(state.goalHistory);
         setMatchStartTime(state.matchStartTime);
+        playedLineup.current = (state.lineup as AppState | undefined) ?? null;
+        playedEvent.current = state.event ?? null;
+        setEventKnown(!!state.event);
       }
     } catch (e) {
       console.error("Failed to load match state:", e);
@@ -219,7 +235,8 @@ export default function MatchPage({ lineupState }: MatchPageProps) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         teamWhiteScore: ws, teamGreenScore: gs, goalHistory: gh, matchStartTime: mst,
-      }));
+        lineup: playedLineup.current ?? undefined, event: playedEvent.current ?? undefined,
+      } satisfies MatchState));
     } catch (e) {
       console.error("Failed to save match state:", e);
     }
@@ -277,6 +294,7 @@ export default function MatchPage({ lineupState }: MatchPageProps) {
     setTeamGreenScore(0);
     setGoalHistory([]);
     setMatchStartTime(undefined);
+    forgetPlayed();
     localStorage.removeItem(STORAGE_KEY);
   };
 
@@ -341,8 +359,35 @@ export default function MatchPage({ lineupState }: MatchPageProps) {
 
   // Starttid från dagens träning på laget.se (hämtas när Avsluta öppnas), annars uppskattad
   // Träningen (dag, tid, plats) – öppen för alla; servern fyller dessutom i det som saknas när matchen sparas
-  const eventQuery = trpc.score.matchEvent.useQuery(undefined, { enabled: endMatchModalVisible, staleTime: 5 * 60_000, retry: 1, refetchOnWindowFocus: false });
-  const resolvedStart = () => resolveMatchStart(eventQuery.data ?? null, matchStartTime ?? null);
+  // Hämtas också medan matchen pågår, tills träningen är sparad med matchen
+  const eventQuery = trpc.score.matchEvent.useQuery(undefined, {
+    enabled: endMatchModalVisible || (goalHistory.length > 0 && !eventKnown),
+    staleTime: 5 * 60_000, retry: 1, refetchOnWindowFocus: false,
+  });
+  const matchEvent = () => playedEvent.current ?? eventQuery.data ?? null;
+  // Räknas från första målet – inte från när Avsluta trycks
+  const resolvedStart = () => resolveMatchStartFromGoals(matchEvent(), matchStartTime ?? null);
+
+  // Träningen sparas med matchen när den passar första målet (offline: när nätet kommer tillbaka)
+  useEffect(() => {
+    const ev = eventQuery.data;
+    if (!ev || !matchStartTime || playedEvent.current) return;
+    if (resolveMatchStartFromGoals(ev, matchStartTime).source !== "event") return;
+    playedEvent.current = ev;
+    setEventKnown(true);
+    saveState(teamWhiteScore, teamGreenScore, goalHistory, matchStartTime);
+  }, [eventQuery.data, matchStartTime]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Laget sparas vid första målet och följer ändringar under matchen (byten i sista stund),
+  // men ersätts aldrig av ett tomt lag och inte efter matchen
+  useEffect(() => {
+    if (!goalHistory.length || !matchStartTime || !lineupState) return;
+    if (!Object.keys(lineupState.lineup ?? {}).length) return;
+    if (Date.now() - new Date(matchStartTime).getTime() > FOLLOW_LINEUP_MS) return;
+    if (JSON.stringify(playedLineup.current) === JSON.stringify(lineupState)) return;
+    playedLineup.current = lineupState;
+    saveState(teamWhiteScore, teamGreenScore, goalHistory, matchStartTime);
+  }, [lineupState, goalHistory.length, matchStartTime]); // eslint-disable-line react-hooks/exhaustive-deps
   const getMatchName = () => matchName(resolvedStart().start, teamWhiteScore, teamGreenScore);
 
   const resetAfterSave = () => {
@@ -352,6 +397,7 @@ export default function MatchPage({ lineupState }: MatchPageProps) {
     setTeamGreenScore(0);
     setGoalHistory([]);
     setMatchStartTime(undefined);
+    forgetPlayed();
     localStorage.removeItem(STORAGE_KEY);
     setEndMatchModalVisible(false);
   };
@@ -363,7 +409,7 @@ export default function MatchPage({ lineupState }: MatchPageProps) {
     setSavingMatch(true);
     const { start, source } = resolvedStart();
     // Platsen sparas när laget.se har ett evenemang samma dag (inom 12 h från matchstarten)
-    const location = eventLocationFor(eventQuery.data, start);
+    const location = eventLocationFor(matchEvent(), start);
     const name = matchName(start, teamWhiteScore, teamGreenScore);
     const payload = {
       name,
@@ -375,10 +421,11 @@ export default function MatchPage({ lineupState }: MatchPageProps) {
       // Mot motståndare (beta): vilket lag vi mötte
       ...(lineupState?.setup?.mode === "external" && lineupState.setup.opponentId ? { opponentId: lineupState.setup.opponentId } : {}),
       // Utsatt längd (träningens längd på laget.se) – används för speltiden
-      ...(plannedMinutesFor(eventQuery.data, start) ? { plannedMinutes: plannedMinutesFor(eventQuery.data, start) } : {}),
+      ...(plannedMinutesFor(matchEvent(), start) ? { plannedMinutes: plannedMinutesFor(matchEvent(), start) } : {}),
       // Sluttiden sätts nu, så att en match som laddas upp senare (utan nät) får rätt tid
       matchEndTime: new Date().toISOString(),
-      lineup: lineupState || undefined,
+      // Laget som spelade (sparat under matchen), annars det som gäller nu
+      lineup: playedLineup.current ?? lineupState ?? undefined,
     };
     try {
       const res = await saveMatchMutation.mutateAsync(payload);
@@ -1133,7 +1180,7 @@ export default function MatchPage({ lineupState }: MatchPageProps) {
               <p className="text-[#9BA1A6] text-xs mt-1">
                 Sparas som: {getMatchName()}
                 <span className="block text-[11px] text-[#687076] mt-0.5">
-                  {eventQuery.isLoading ? "Hämtar träningstiden från laget.se …" : resolvedStart().source === "event" ? `Starttid från träningen på laget.se${eventLocationFor(eventQuery.data, resolvedStart().start) ? ` · ${eventLocationFor(eventQuery.data, resolvedStart().start)}` : ""}` : `${resolvedStart().source === "goal" ? "Starttid = första målet" : "Uppskattad starttid"}${eventLocationFor(eventQuery.data, resolvedStart().start) ? ` · ${eventLocationFor(eventQuery.data, resolvedStart().start)}` : " (ingen träning hittades)"}`}
+                  {eventQuery.isLoading && !playedEvent.current ? "Hämtar träningstiden från laget.se …" : resolvedStart().source === "event" ? `Starttid från träningen på laget.se${eventLocationFor(matchEvent(), resolvedStart().start) ? ` · ${eventLocationFor(matchEvent(), resolvedStart().start)}` : ""}` : `${resolvedStart().source === "goal" ? "Starttid = första målet" : "Uppskattad starttid"}${eventLocationFor(matchEvent(), resolvedStart().start) ? ` · ${eventLocationFor(matchEvent(), resolvedStart().start)}` : " (ingen träning hittades)"}`}
                 </span>
               </p>
             </div>

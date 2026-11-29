@@ -27,6 +27,17 @@ describe("redigera en sparad matchs uppställning", () => {
     expect(doc.teamBConfig).toEqual({ goalkeepers: 1, defensePairs: 1, forwardLines: 3 });
   });
 
+  it("match utan spelare: Lineups vanliga formation, hela truppen bredvid", () => {
+    const empty = { opponentId: null, lineup: null, goalHistory: [] };
+    const cfg = { goalkeepers: 1, defensePairs: 3, forwardLines: 4 };
+    const doc = buildMatchEditDoc(empty, [pl("a"), pl("b")], null, { a: cfg, b: cfg });
+    expect(doc.teamAConfig).toEqual(cfg);
+    expect(doc.teamBConfig).toEqual(cfg);
+    expect(doc.players.map((p) => p.id)).toEqual(["a", "b"]);
+    // Utan vald formation: största möjliga, aldrig en enda kedja
+    expect(buildMatchEditDoc({ ...empty, lineup: { lineup: {} } }, [], null).teamAConfig.forwardLines).toBeGreaterThan(1);
+  });
+
   it("formationen håller sig inom gränserna", () => {
     expect(configFromSlots(["team-a-fwd-9-c", "team-a-gk-5"], "a")).toEqual({ goalkeepers: 2, defensePairs: 1, forwardLines: 4 });
   });

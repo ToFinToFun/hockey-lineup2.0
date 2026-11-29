@@ -69,3 +69,27 @@ describe("findGoalLinks", () => {
     expect(similarity("Nils-Torsten Sundstrom", "Nils Torsten Sundström")).toBe(1);
   });
 });
+
+describe("match sparad utan uppställning, uppställningen läggs in i efterhand", () => {
+  const ps: LinkPlayer[] = [
+    { id: "sj1", name: "Simon Johansson" },
+    { id: "sj2", name: "Simon Johansson" },
+    { id: "jp", name: "Jerry Paasovaara", number: "63" },
+  ];
+  const goals: LinkGoal[] = [
+    { id: 1, matchId: 9, team: "white", scorerId: null, scorerName: "Simon Johansson", assistId: null, assistName: null },
+    { id: 2, matchId: 9, team: "green", scorerId: null, scorerName: "Rickard Holmström", assistId: null, assistName: "Jerry Paasovaar" },
+  ];
+  it("utan spelare i matchen: namnen blir kvar som text (dubbla rader i statistiken)", () => {
+    expect(findGoalLinks({ goals, participants: [], players: ps })).toEqual([]);
+  });
+  it("med spelarna inlagda: rätt Simon Johansson och den felstavade assisten kopplas", () => {
+    const participants: LinkParticipant[] = [
+      { matchId: 9, playerId: "sj2", team: "white" },
+      { matchId: 9, playerId: "jp", team: "green" },
+    ];
+    const links = findGoalLinks({ goals, participants, players: ps });
+    expect(links.find((l) => l.goalId === 1)?.playerId).toBe("sj2");
+    expect(links.find((l) => l.goalId === 2 && l.field === "assistId")?.playerId).toBe("jp");
+  });
+});

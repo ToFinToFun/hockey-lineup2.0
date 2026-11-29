@@ -31,6 +31,13 @@ export interface MatchState {
   teamGreenScore: number;
   goalHistory: GoalEvent[];
   matchStartTime?: string;
+  /**
+   * Laget som spelade: sparas vid första målet och följer ändringar under matchen
+   * (aldrig ersatt av ett tomt lag). Används när matchen sparas, även dagen efter.
+   */
+  lineup?: unknown;
+  /** Träningen matchen hör till (dag, tid, sluttid, plats) – sparas medan matchen pågår */
+  event?: { eventDate: string; eventTime: string; eventEndTime?: string; eventLocation?: string } | null;
 }
 
 export const STORAGE_KEY = "stalstadens_match_state";

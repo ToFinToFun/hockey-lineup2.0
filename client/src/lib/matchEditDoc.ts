@@ -38,8 +38,17 @@ export function configFromSlots(slots: string[], team: "a" | "b"): TeamConfig {
   };
 }
 
-/** Dokumentet som Lineup visar: matchens uppställning, resten av truppen bredvid */
-export function buildMatchEditDoc(match: EditableMatch, roster: Player[], opponentName: string | null): LineupDoc {
+/**
+ * Dokumentet som Lineup visar: matchens uppställning, resten av truppen bredvid.
+ * Saknar matchen spelare (t.ex. sparad när inget lag visades) används Lineups
+ * vanliga formation (emptyConfig), så att det finns plats att lägga in alla.
+ */
+export function buildMatchEditDoc(
+  match: EditableMatch,
+  roster: Player[],
+  opponentName: string | null,
+  emptyConfig: { a?: TeamConfig | null; b?: TeamConfig | null } = {},
+): LineupDoc {
   const byId = new Map(roster.map((p) => [p.id, p]));
   const lineup: Record<string, Player> = {};
   for (const [slot, s] of Object.entries(match.lineup?.lineup ?? {})) {
@@ -55,8 +64,8 @@ export function buildMatchEditDoc(match: EditableMatch, roster: Player[], oppone
     lineup,
     teamAName: names.teamAName,
     teamBName: match.opponentId != null ? opponentName ?? "Motståndare" : names.teamBName,
-    teamAConfig: configFromSlots(slots, "a"),
-    teamBConfig: configFromSlots(slots, "b"),
+    teamAConfig: slots.some((x) => x.startsWith("team-a-")) ? configFromSlots(slots, "a") : emptyConfig.a ?? MAX_TEAM_CONFIG,
+    teamBConfig: slots.some((x) => x.startsWith("team-b-")) ? configFromSlots(slots, "b") : emptyConfig.b ?? MAX_TEAM_CONFIG,
     deletedPlayerIds: [],
     setup: INTERNAL_SETUP,
   };

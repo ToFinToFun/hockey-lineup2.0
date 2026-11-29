@@ -7,6 +7,12 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.23.1 – 2026-11-29
+
+- **Match som avslutas senare får rätt lag, dag och hall:** Score Tracker sparar laget och träningen med matchen på telefonen vid första målet, och laget följer ändringar under matchen (men ersätts aldrig av ett tomt lag). Trycks Avsluta först dagen efter används ändå dem – tidigare fick matchen laget och tiden som gällde när den sparades (t.ex. "onsdag 12:00" utan spelare). Utan nät vid första målet sparas tiden för målet, och servern kopplar matchen till rätt träning när den laddas upp.
+- **Redigera match – Datum:** dagen går att ändra, inte bara klockslaget. Namnet följer med, och sluttiden flyttas lika mycket så att matchens längd består.
+- **Redigera uppställning för en match utan spelare** öppnas med Lineups vanliga formation (tidigare en målvakt, ett backpar och en kedja per lag). När spelarna läggs in kopplas mål och assist som bara sparats med namn (även felstavade) till rätt spelare.
+
 ## 3.23.0 – 2026-11-27
 
 - **Omröstningar och intresseanmälningar** (ny modul, /omrostningar):

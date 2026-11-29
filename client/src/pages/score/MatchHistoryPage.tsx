@@ -3,7 +3,7 @@ import { matchSides, type SideInfo } from "@/lib/matchSides";
 import { goalsOldestFirst, goalsForStorage, winningGoalIndex } from "@shared/goalOrder";
 import { teamName, teamSingular, teamGenitive, defaultTeamNames } from "@shared/teams";
 import { club } from "@shared/club";
-import { isScheduledStart } from "@shared/matchTiming";
+import { isScheduledStart, isAutoMatchName, localDateString, matchName, movedMatchTime } from "@shared/matchTiming";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/hooks/useAuth";
 import { IMAGES } from "@/lib/scoreConstants";
@@ -159,9 +159,11 @@ export default function MatchHistoryPage({ onBack }: MatchHistoryPageProps) {
   const [editName, setEditName] = useState("");
   const [editLocation, setEditLocation] = useState("");
   const [editMinutes, setEditMinutes] = useState("");
-  // Starttid "HH:MM" (tom = okänd). Matchens datum ändras inte.
+  // Starttid "HH:MM" (tom = okänd) och dag "YYYY-MM-DD"
   const [editStart, setEditStart] = useState("");
   const [editStartOrig, setEditStartOrig] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editDateOrig, setEditDateOrig] = useState("");
 
   const [editGoals, setEditGoals] = useState<GoalEvent[]>([]);
 
@@ -244,10 +246,13 @@ export default function MatchHistoryPage({ onBack }: MatchHistoryPageProps) {
     const hhmm = st && isScheduledStart(st) ? new Date(st).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" }) : "";
     setEditStart(hhmm);
     setEditStartOrig(hhmm);
+    const ymd = localDateString(new Date((st ?? (match as { matchEndTime?: Date | string | null }).matchEndTime ?? match.createdAt) as string));
+    setEditDate(ymd);
+    setEditDateOrig(ymd);
     // Sparas nyast först (som Score Tracker visar). Här redigeras i tidsordning: första målet överst.
     const gh = (match.goalHistory as GoalEvent[] | null) ?? [];
     setEditGoals(goalsOldestFirst<GoalEvent>(gh).map(g => ({ ...g })));
-    editOrig.current = JSON.stringify([match.name, (match as { location?: string | null }).location ?? "", String((match as { plannedMinutes?: number | null }).plannedMinutes ?? ""), hhmm, goalsOldestFirst<GoalEvent>(gh)]);
+    editOrig.current = JSON.stringify([match.name, (match as { location?: string | null }).location ?? "", String((match as { plannedMinutes?: number | null }).plannedMinutes ?? ""), hhmm, ymd, goalsOldestFirst<GoalEvent>(gh)]);
     setEditDialog(matchId);
   };
   const editOrig = useRef("");
@@ -266,7 +271,7 @@ export default function MatchHistoryPage({ onBack }: MatchHistoryPageProps) {
   }, [reopenId, matches]); // eslint-disable-line react-hooks/exhaustive-deps
   const editLineupInLineup = () => {
     if (editDialog === null) return;
-    const now = JSON.stringify([editName, editLocation, editMinutes, editStart, editGoals]);
+    const now = JSON.stringify([editName, editLocation, editMinutes, editStart, editDate, editGoals]);
     if (now !== editOrig.current && !confirm("Ändringarna här är inte sparade och försvinner. Fortsätta till uppställningen?")) return;
     navigate(`/lineup?match=${editDialog}`);
   };
@@ -448,6 +453,16 @@ export default function MatchHistoryPage({ onBack }: MatchHistoryPageProps) {
     setPickerSearch("");
   };
 
+  /** Ny tid för matchen om dag eller starttid ändrats (annars null) */
+  const editedTime = () => {
+    const dateChanged = editDate !== editDateOrig && /^\d{4}-\d{2}-\d{2}$/.test(editDate);
+    const timeChanged = editStart !== editStartOrig && /^\d{2}:\d{2}$/.test(editStart);
+    if (!dateChanged && !timeChanged) return null;
+    const m = matches?.find((x) => x.id === editDialog) as { matchStartTime?: Date | string | null; matchEndTime?: Date | string | null; createdAt: Date | string } | undefined;
+    if (!m) return null;
+    return movedMatchTime({ start: m.matchStartTime ?? null, end: m.matchEndTime ?? null, createdAt: m.createdAt }, dateChanged ? editDate : null, timeChanged ? editStart : null);
+  };
+
   // Handle edit save
   const handleEditSave = async () => {
     if (editDialog === null) return;
@@ -455,16 +470,14 @@ export default function MatchHistoryPage({ onBack }: MatchHistoryPageProps) {
     const greenCount = editGoals.filter(g => g.team === 'green').length;
     // Auto-update the score suffix in the match name (e.g. "25-01-15 Onsdag 19:00 3-2" → "25-01-15 Onsdag 19:00 4-2")
     let updatedName = editName.replace(/\d+-\d+\s*$/, `${whiteCount}-${greenCount}`);
-    // Ändrad starttid: samma datum, ny tid (hela minuter = räknas som träningens starttid)
+    // Ändrad dag och/eller starttid. Sluttiden flyttas lika mycket; automatiskt namn följer med.
+    const moved = editedTime();
     let matchStartTime: string | undefined;
-    if (editStart !== editStartOrig && /^\d{2}:\d{2}$/.test(editStart)) {
-      const m = matches?.find((x) => x.id === editDialog) as { matchStartTime?: Date | string | null; matchEndTime?: Date | string | null; createdAt: Date | string } | undefined;
-      const day = new Date((m?.matchStartTime ?? m?.matchEndTime ?? m?.createdAt ?? Date.now()) as string);
-      const [hh, mm] = editStart.split(":").map(Number);
-      const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hh, mm, 0, 0);
-      matchStartTime = start.toISOString();
-      // Automatiskt namn ("26-10-14 Tisdag 20:15 3-2") följer med
-      updatedName = updatedName.replace(/^(\d{2}-\d{2}-\d{2} \S+ )\d{2}:\d{2}( \d+-\d+)$/, `$1${editStart}$2`);
+    let matchEndTime: string | undefined;
+    if (moved) {
+      matchStartTime = moved.start.toISOString();
+      if (moved.end) matchEndTime = moved.end.toISOString();
+      if (isAutoMatchName(updatedName)) updatedName = matchName(moved.start, whiteCount, greenCount);
     }
     await updateMutation.mutateAsync({
       id: editDialog,
@@ -476,6 +489,7 @@ export default function MatchHistoryPage({ onBack }: MatchHistoryPageProps) {
       location: editLocation.trim(),
       plannedMinutes: editMinutes.trim() ? Math.min(240, Math.max(10, Number(editMinutes))) : null,
       ...(matchStartTime ? { matchStartTime } : {}),
+      ...(matchEndTime ? { matchEndTime } : {}),
     });
     setEditDialog(null);
     setSelectedMatch(null);
@@ -1203,7 +1217,9 @@ export default function MatchHistoryPage({ onBack }: MatchHistoryPageProps) {
                 {(() => {
                   const w = editGoals.filter(g => g.team === 'white').length;
                   const gr = editGoals.filter(g => g.team === 'green').length;
-                  const base = editName.replace(/\d+-\d+\s*$/, '').trim();
+                  const moved = editedTime();
+                  const shown = moved && isAutoMatchName(editName) ? matchName(moved.start, w, gr) : editName;
+                  const base = shown.replace(/\d+-\d+\s*$/, '').trim();
                   return <>{base} <span className="font-bold">{w}-{gr}</span></>;
                 })()}
               </div>
@@ -1215,6 +1231,14 @@ export default function MatchHistoryPage({ onBack }: MatchHistoryPageProps) {
               <input value={editLocation} onChange={(e) => setEditLocation(e.target.value)} maxLength={120} placeholder={knownLocations[0] ? `T.ex. ${knownLocations[0]}` : "Hall"}
                 list="known-venues" className="w-full bg-[#111] border border-white/10 rounded-xl px-4 py-2.5 text-[#ECEDEE] text-sm" />
               <datalist id="known-venues">{knownLocations.map((v) => <option key={v} value={v} />)}</datalist>
+            </div>
+
+            {/* Dag: t.ex. en match som avslutades och sparades dagen efter */}
+            <div>
+              <label className="text-[#9BA1A6] text-xs font-medium block mb-1">Datum</label>
+              <input type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)}
+                className="w-full bg-[#111] border border-white/10 rounded-xl px-4 py-2.5 text-[#ECEDEE] text-sm [color-scheme:dark]" />
+              <p className="text-[10px] text-white/35 mt-1">Dagen matchen spelades. Namnet följer med.</p>
             </div>
 
             {/* Starttid: träningens start. Äldre matcher fick tiden från första målet och visas som okänd. */}
