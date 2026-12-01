@@ -17,6 +17,7 @@ import { MatchReportModal, type ReportMatch } from "@/components/score/MatchRepo
 import { AddMatchDialog } from "@/components/score/AddMatchDialog";
 import { starCandidates, autoStars, starLine } from "@/lib/starsOfGame";
 import { toast } from "sonner";
+import { isSamePlayer } from "@shared/goalPeople";
 
 interface MatchHistoryPageProps {
   onBack: () => void;
@@ -299,6 +300,15 @@ export default function MatchHistoryPage({ onBack }: MatchHistoryPageProps) {
       // (annars sparas den tidigare spelaren trots det nya namnet).
       if (field === "scorer") goal.scorerId = value ? personId : undefined;
       if (field === "assist") goal.assistId = value ? personId : undefined;
+      // Samma spelare kan inte vara både målskytt och assist – det senaste valet vinner.
+      if (value && (field === "scorer" || field === "assist")) {
+        const other = field === "scorer" ? "assist" : "scorer";
+        const otherId = other === "scorer" ? "scorerId" : "assistId";
+        if (isSamePlayer({ label: value, id: personId }, { label: goal[other], id: goal[otherId] })) {
+          goal[other] = "";
+          goal[otherId] = undefined;
+        }
+      }
       next[idx] = goal;
       return next;
     });

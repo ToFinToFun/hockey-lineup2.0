@@ -23,6 +23,7 @@ import { trpc } from "@/lib/trpc";
 import { useLiveStatus, useLivePush } from "@/lib/liveBroadcast";
 import { queueMatch, isNetworkError } from "@/lib/offlineScore";
 import { toast } from "sonner";
+import { isSamePlayer } from "@shared/goalPeople";
 
 /** Laget följer ändringar i Lineup så här länge efter första målet – sedan är det låst */
 const FOLLOW_LINEUP_MS = 3 * 3600_000;
@@ -584,8 +585,14 @@ export default function MatchPage({ lineupState }: MatchPageProps) {
   }, [selectedGoalIndex, goalHistory, lineupState, playerPickerSearch, getSortedPlayers]);
 
   const selectPlayer = (name: string) => {
-    if (playerPickerField === "scorer") setScorerName(name);
-    else setAssistName(name);
+    // Samma spelare kan inte vara både målskytt och assist – det senaste valet vinner.
+    if (playerPickerField === "scorer") {
+      setScorerName(name);
+      if (isSamePlayer({ label: name }, { label: assistName })) setAssistName("");
+    } else {
+      setAssistName(name);
+      if (isSamePlayer({ label: name }, { label: scorerName })) setScorerName("");
+    }
     setPlayerPickerVisible(false);
     setPlayerPickerSearch("");
   };
