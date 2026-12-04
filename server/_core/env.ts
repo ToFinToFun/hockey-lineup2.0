@@ -14,6 +14,8 @@ export const ENV = {
   smtpFrom: process.env.SMTP_FROM ?? process.env.SMTP_USER ?? "",
   /** "true" för port 465 (SSL); annars STARTTLS */
   smtpSecure: (process.env.SMTP_SECURE ?? "").toLowerCase() === "true",
+  /** Claudes API-nyckel (valfri): "Authorization: Bearer <nyckel>" ger admin, och varje ändring loggas i claude_log */
+  claudeApiKey: process.env.CLAUDE_API_KEY ?? "",
   // Appens adress: se appUrl() i server/clubConfig.ts (APP_URL eller klubbens profil)
 };
 

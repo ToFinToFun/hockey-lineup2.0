@@ -23,6 +23,7 @@ import { ENV } from "./_core/env";
 import { getConfigValue, setConfigValue } from "./scoreDb";
 import { getActiveAccessLink, markUsed } from "./accessLinks";
 import type { AccessModule } from "../shared/accessModules";
+import { isClaudeRequest } from "./claudeApi";
 
 export type Role = "admin" | "lineup" | "access";
 
@@ -194,7 +195,7 @@ export type Session = {
   linkName?: string;
   linkExpiresAt?: string | null;
   /** Hur man kom in: styrelsens lösenord, Lineup-länk (gammal), delad länk eller som medlem */
-  via?: "password" | "invite" | "link" | "member";
+  via?: "password" | "invite" | "link" | "member" | "claude";
   /** Inloggad medlem med behörighet (sajtens medlems-id) */
   memberId?: number;
 } | null;
@@ -230,6 +231,8 @@ export async function redeemAccessLink(res: Response, token: string): Promise<{ 
 }
 
 export async function readSession(req: Request): Promise<Session> {
+  // Claudes API-nyckel: admin, utan kaka (server/claudeApi.ts loggar ändringarna)
+  if (isClaudeRequest(req)) return { role: "admin", expiresAt: Date.now() + 3600_000, via: "claude" };
   const raw = req.headers.cookie ? parseCookie(req.headers.cookie)[COOKIE_NAME] : undefined;
   if (!raw) return null;
   try {
