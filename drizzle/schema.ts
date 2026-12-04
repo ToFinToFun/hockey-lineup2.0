@@ -643,3 +643,17 @@ export const trainingLineups = mysqlTable("training_lineups", {
 }, (t) => [uniqueIndex("training_lineups_event").on(t.eventDate, t.eventTime)]);
 
 export type TrainingLineupRow = typeof trainingLineups.$inferSelect;
+
+// ─── Claudes ändringar ───────────────────────────────────────────────────────
+// Varje ändrande anrop som görs med Claudes API-nyckel (CLAUDE_API_KEY), se server/claudeApi.ts.
+
+export const claudeLog = mysqlTable("claude_log", {
+  id: int("id").autoincrement().primaryKey(),
+  method: varchar("method", { length: 10 }).notNull(),
+  /** Adressen, för tRPC med procedurens namn (t.ex. /api/trpc/players.update) */
+  path: varchar("path", { length: 255 }).notNull(),
+  /** Det som skickades (förkortat) */
+  body: text("body"),
+  status: int("status").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => [index("claude_log_created").on(t.createdAt)]);

@@ -34,6 +34,7 @@ import { sseManager } from "../sse";
 import crypto from "crypto";
 import { assertRequiredEnv } from "./env";
 import { startIntegrationServer } from "../integration";
+import { claudeLogMiddleware } from "../claudeApi";
 import { startSponsorSync } from "../sponsorSync";
 import { loadPlayerLinkState } from "../playerLink";
 import { readFileSync } from "fs";
@@ -87,6 +88,8 @@ async function startServer() {
   registerVideoRoutes(app);
   app.use(express.json({ limit: "8mb" })); // nyhetsbilden till laget.se skickas som base64
   app.use(express.urlencoded({ limit: "2mb", extended: true }));
+  // Claudes API-nyckel: logga varje ändring (server/claudeApi.ts)
+  app.use(claudeLogMiddleware);
 
   // SSE endpoint for real-time lineup sync
   app.get("/api/sse/lineup", async (req, res) => {
