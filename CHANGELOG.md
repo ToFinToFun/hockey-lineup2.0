@@ -7,6 +7,11 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.26.0 – 2026-12-04
+
+- **Claudes API-nyckel** (`CLAUDE_API_KEY`): med nyckeln kan Claude göra samma ändringar som styrelsen, genom appens egen kod. Varje ändring loggas i tabellen `claude_log` (vad, när och svarskod). Utan nyckeln i miljövariablerna är det avstängt.
+- **Score Tracker:** samma spelare kan inte längre vara både målskytt och assist. Väljer man samma spelare i det andra fältet töms det andra (senaste valet gäller), både under matchen och i historiken.
+
 ## 3.25.0 – 2026-11-29
 
 - **Anmälda på laget.se som inte finns i truppen** visas efter synken i rutan *Anmälda som inte finns i truppen*. För varje namn väljer man:
