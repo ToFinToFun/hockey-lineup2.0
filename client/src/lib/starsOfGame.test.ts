@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { starCandidates, autoStars, starLine } from "./starsOfGame";
+import { starCandidates, autoStars, starLine, goalkeeperGoals } from "./starsOfGame";
 
 const lineup = {
   teamAName: "VITA",
@@ -20,9 +20,9 @@ describe("Stars of the Game", () => {
     ];
     const c = starCandidates({ teamWhiteScore: 2, teamGreenScore: 0, goalHistory: goals, lineup });
     const stars = autoStars(c, 1);
-    expect(stars[0]).toBe("gkW"); // hållen nolla + vinst
-    expect(stars).toContain("p1");
-    expect(stars).toContain("p2");
+    // Hållen nolla = ★★★; Hampus GWG (8 p); förlorande målvakt med 2 insläppta (2,1 mål = 6,3 p)
+    // går före Jerry med 1 mål + 1 assist i vinst (6 p)
+    expect(stars).toEqual(["gkW", "p2", "gkG"]);
     const p1 = c.find((x) => x.key === "p1")!;
     expect(starLine(p1)).toBe("Jerry Paasovaara #63 (LW) 1G 1A 2P");
     // Hampus gjorde 1–0 = matchvinnande (slutet 2–0) och får dubbla poäng
@@ -61,5 +61,31 @@ describe("namn och nummer", () => {
     expect(starLine(c.find((x) => x.key === "n2")!, { position: false, stats: false })).toBe("Utan Nummer");
     const guest = c.find((x) => x.name === "Gäst")!;
     expect(guest.number).toBe("7");
+  });
+
+  it("målvakt: insläppta räknas som gjorda mål, lite mer värt än samma antal mål", () => {
+    expect([1, 2, 3, 4, 7].map(goalkeeperGoals)).toEqual([3.1, 2.1, 1.1, 0, 0].map((x) => expect.closeTo(x, 5)));
+    const one = (n: number) => Array.from({ length: n }, () => ({ team: "white" as const, scorer: "Jerry Paasovaara #63", scorerId: "p1" }));
+    // Vita vinner n–3 … målvakten (3 insläppta) mot en utespelare med 1 mål i en förlust/vinst
+    for (const [ga, goals] of [[3, 1], [2, 2], [1, 3]] as const) {
+      const green = Array.from({ length: ga }, () => ({ team: "green" as const, scorer: "Teddie Storm", scorerId: "p3" }));
+      // Vita (gkW) vinner med 9 mål från olika håll – jämför gkW med Teddie som gjorde `ga` mål i förlust? Enklare: jämför poängen direkt
+      const c = starCandidates({ teamWhiteScore: 9, teamGreenScore: ga, goalHistory: [...green, ...one(9)], lineup });
+      const gk = c.find((x) => x.key === "gkW")!;
+      expect(gk.score).toBeCloseTo(1 + 3 * (4.1 - ga), 5);
+      // Lite mer än en utespelare i vinnande lag med samma antal mål (utan GWG)
+      expect(gk.score).toBeGreaterThan(goals * 3 + 1);
+    }
+  });
+
+  it("hållen nolla ger alltid ★★★, och vid två nollor avgör slumpen (samma för samma match)", () => {
+    const goals = [1, 2, 3].map(() => ({ team: "white" as const, scorer: "Jerry Paasovaara #63", scorerId: "p1" }));
+    const c = starCandidates({ teamWhiteScore: 3, teamGreenScore: 0, goalHistory: goals, lineup });
+    expect(autoStars(c, 5)[0]).toBe("gkW"); // före hattricket
+    const zero = starCandidates({ teamWhiteScore: 0, teamGreenScore: 0, goalHistory: [], lineup });
+    const firsts = new Set(Array.from({ length: 40 }, (_, seed) => autoStars(zero, seed + 1)[0]));
+    expect(firsts).toEqual(new Set(["gkW", "gkG"]));
+    expect(autoStars(zero, 11)).toEqual(autoStars(zero, 11));
+    expect(autoStars(zero, 11).slice(0, 2).sort()).toEqual(["gkG", "gkW"]);
   });
 });

@@ -5,8 +5,10 @@ import { goalsOldestFirst, winningGoalIndex } from "@shared/goalOrder";
  *
  * Automatiskt urval:
  *  - Utespelare: mål 3 p, assist 2 p, vinnande lag +1 – matchvinnande mål (GWG) dubblar.
- *  - Målvakt: vinst +2, och färre insläppta ger mer (0 insläppta = hållen nolla).
- *    En målvakt som hållit nollan får alltid en stjärna.
+ *  - Målvakt (Jerry 2026-12-08): insläppta räknas om till gjorda mål – 1 insläppt = 3,1 mål,
+ *    2 = 2,1 mål, 3 = 1,1 mål (alltså lite bättre än en utespelare med lika många mål),
+ *    4 eller fler = inget. Vinst +1 som för utespelarna.
+ *    Hållen nolla ger alltid ★★★. Håller flera nollan avgör slumpen ordningen.
  *  - Räcker inte poängen till tre fylls det på med slumpade spelare – samma
  *    slump för samma match, så att valet inte hoppar runt.
  * Valet kan ändras för hand och sparas på matchen.
@@ -60,6 +62,15 @@ function seeded(seed: number) {
     s = (s * 1103515245 + 12345) % 2147483648;
     return s / 2147483648;
   };
+}
+
+/** Poäng för ett mål – målvaktens insläppta räknas om till mål med samma värde. */
+const GOAL_POINTS = 3;
+
+/** Insläppta mål omräknade till gjorda mål: 1 → 3,1, 2 → 2,1, 3 → 1,1, fler → 0. Nolla ger alltid ★★★ (autoStars). */
+export function goalkeeperGoals(goalsAgainst: number): number {
+  if (goalsAgainst === 0) return 4.1;
+  return goalsAgainst <= 3 ? 4.1 - goalsAgainst : 0;
 }
 
 export function starCandidates(match: {
@@ -119,9 +130,9 @@ export function starCandidates(match: {
   for (const c of byKey.values()) {
     const won = winner === c.team;
     if (c.position === "MV" && c.goalsAgainst !== null) {
-      c.score = (won ? 2 : 0) + (c.goalsAgainst === 0 ? 10 : Math.max(0, 4 - c.goalsAgainst)) + c.goals * 3 + c.assists * 2;
+      c.score = (won ? 1 : 0) + GOAL_POINTS * goalkeeperGoals(c.goalsAgainst) + c.goals * GOAL_POINTS + c.assists * 2;
     } else {
-      c.score = c.goals * 3 + c.assists * 2 + (won && (c.goals || c.assists) ? 1 : 0);
+      c.score = c.goals * GOAL_POINTS + c.assists * 2 + (won && (c.goals || c.assists) ? 1 : 0);
       // Matchvinnande mål väger tungt: dubbla poängen
       if (c.gwg) c.score *= 2;
     }
@@ -133,11 +144,16 @@ export function starCandidates(match: {
 
 /** Automatiska tre stjärnor (nycklar), 1:a först. */
 export function autoStars(candidates: StarCandidate[], seed: number): string[] {
-  const picked: StarCandidate[] = [];
-  // Hållen nolla ger alltid en stjärna
-  for (const c of candidates) if (c.position === "MV" && c.goalsAgainst === 0 && picked.length < 3) picked.push(c);
-  for (const c of candidates) if (picked.length < 3 && c.score > 0 && !picked.includes(c)) picked.push(c);
-  picked.sort((a, b) => b.score - a.score);
+  // Hållen nolla ger alltid ★★★ – håller flera nollan avgör slumpen (samma för samma match)
+  const shutouts = candidates.filter((c) => c.position === "MV" && c.goalsAgainst === 0);
+  const rndShutout = seeded(seed * 7 + 3);
+  for (let i = shutouts.length - 1; i > 0; i--) {
+    const j = Math.floor(rndShutout() * (i + 1));
+    [shutouts[i], shutouts[j]] = [shutouts[j], shutouts[i]];
+  }
+  const picked: StarCandidate[] = shutouts.slice(0, 3);
+  const rest = candidates.filter((c) => c.score > 0 && !picked.includes(c)).sort((a, b) => b.score - a.score);
+  for (const c of rest) if (picked.length < 3) picked.push(c);
   if (picked.length < 3) {
     const rest = candidates.filter((c) => !picked.includes(c));
     const rnd = seeded(seed);
