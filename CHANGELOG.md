@@ -7,6 +7,10 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.26.1 – 2026-12-09
+
+- **Matchhistorik på mobil:** matchrutan blev bredare än skärmen (scroll i sidled) när en stjärnrad var lång, t.ex. långt namn med GWG. Rutan håller sig nu inom skärmen och långa stjärnrader bryts på två rader.
+
 ## 3.26.0 – 2026-12-04
 
 - **Claudes API-nyckel** (`CLAUDE_API_KEY`): med nyckeln kan Claude göra samma ändringar som styrelsen, genom appens egen kod. Varje ändring loggas i tabellen `claude_log` (vad, när och svarskod). Utan nyckeln i miljövariablerna är det avstängt.
