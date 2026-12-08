@@ -814,7 +814,7 @@ export default function MatchHistoryPage({ onBack }: MatchHistoryPageProps) {
           </DialogHeader>
 
           {selectedMatchData && (
-            <div className="space-y-4">
+            <div className="space-y-4 min-w-0">
               {(selectedMatchData as { location?: string | null }).location && (
                 <p className="text-center text-xs text-white/55 -mt-2">📍 {(selectedMatchData as { location?: string | null }).location}</p>
               )}
@@ -935,7 +935,7 @@ export default function MatchHistoryPage({ onBack }: MatchHistoryPageProps) {
                         return (
                           <div key={k} className="flex items-center gap-2 text-xs">
                             <span className="w-12 shrink-0">{marks[i]}</span>
-                            <span className={`flex-1 truncate ${c.team === "green" ? "text-[#56c653]" : "text-white"}`}>{starLine(c)}</span>
+                            <span className={`flex-1 min-w-0 break-words ${c.team === "green" ? "text-[#56c653]" : "text-white"}`}>{starLine(c)}</span>
                           </div>
                         );
                       })}
@@ -1233,7 +1233,7 @@ export default function MatchHistoryPage({ onBack }: MatchHistoryPageProps) {
           <DialogHeader>
             <DialogTitle className="text-[#ECEDEE] text-center">Redigera match</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="space-y-4 min-w-0">
             {/* Vem som spelade och var – redigeras i Lineup */}
             <button
               onClick={editLineupInLineup}
