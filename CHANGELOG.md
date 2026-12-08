@@ -10,6 +10,7 @@ Versionen höjs i `package.json` vid varje deploy till `production`, och commite
 ## 3.26.0 – 2026-12-04
 
 - **Claudes API-nyckel** (`CLAUDE_API_KEY`): med nyckeln kan Claude göra samma ändringar som styrelsen, genom appens egen kod. Varje ändring loggas i tabellen `claude_log` (vad, när och svarskod). Utan nyckeln i miljövariablerna är det avstängt.
+- **3 stjärnor – målvakter värderas högre:** insläppta mål räknas om till gjorda mål – 1 insläppt = 3,1 mål, 2 = 2,1 mål, 3 = 1,1 mål – plus vinst som för utespelarna. Hållen nolla ger alltid ★★★ (håller båda nollan avgör slumpen). Automatiska stjärnor räknas om; stjärnor som satts för hand ligger kvar.
 - **Score Tracker:** samma spelare kan inte längre vara både målskytt och assist. Väljer man samma spelare i det andra fältet töms det andra (senaste valet gäller), både under matchen och i historiken.
 
 ## 3.25.0 – 2026-11-29
