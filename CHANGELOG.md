@@ -7,6 +7,12 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.28.0 – 2026-12-09
+
+- **Webbplatsen på startsidan:** en ruta längst ner leder till föreningens webbplats (tills vidare nya.stalstadens.se). Adressen ändras under Inställningar → Klubb.
+- **Medlemsinloggning:** efter inloggningen kommer man till startsidan (inte Mina sidor), om man inte var på väg någon annanstans, t.ex. via länken i en kallelse.
+- Aktivitetstestet krockar inte längre med testdatans träning samma kväll.
+
 ## 3.27.0 – 2026-12-09
 
 - **Nytt lag efter avslutad match:** när en internmatch avslutas i Score Tracker görs laget om en gång för nästa träning – så fort laget.se visar den hämtas anmälningarna och alla anmälda fördelas med Auto (de som inte är anmälda tas bort). Sedan sköts laget för hand som vanligt.
