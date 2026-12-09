@@ -6,6 +6,7 @@ import {
   deleteActivities,
   getActivity,
   listActivities,
+  nextLineupActivity,
   setAttendance,
   setCancelled,
   updateActivities,
@@ -71,8 +72,9 @@ describe.skipIf(!process.env.DATABASE_URL)("aktiviteter och anmälan", () => {
     expect(list[0].seriesCount).toBe(3);
 
     // Lineup läser första tillfället i samma form som laget.se
+    // (bara om testets tillfälle är nästa – en annan träning samma kväll, t.ex. från testdatan, går annars före)
     const lineup = await appAttendance();
-    if (lineup.eventDate === dates[0]) {
+    if ((await nextLineupActivity())?.id === first) {
       expect(lineup.registeredNames).toContain("Mats Målvakt");
       expect(lineup.eventTime).toBe("21:00");
     }
