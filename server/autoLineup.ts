@@ -142,6 +142,72 @@ async function rebuildLineup(registeredIds: Set<string>, declinedIds: Set<string
   };
 }
 
+type Attendance = Awaited<ReturnType<typeof fetchAttendance>>;
+type LineupDoc = Awaited<ReturnType<typeof getLineupSnapshot>>["doc"];
+
+/** Anmälda, återbud och okända namn för evenemanget – som när man synkar i Lineup */
+function registrationsFor(att: Attendance, doc: LineupDoc) {
+  const roster = doc.players.filter((p) => !isOpponentPlayerId(p.id));
+  const regMatch = matchRegisteredPlayers(att.registeredNames, roster, doc.lineup);
+  const reg = new Set(regMatch.matchedIds);
+  // "Kommer" satt bara i appen (finns inte på laget.se) räknas som anmäld för samma evenemang
+  for (const p of [...roster, ...Object.values(doc.lineup)]) {
+    if (p.isRegistered && p.registeredLocal !== undefined && (p.registeredLocal === "" || p.registeredLocal === att.eventDate)) reg.add(p.id);
+  }
+  const dec = new Set(matchDeclinedPlayers(att.declinedNames ?? [], roster, doc.lineup).matchedIds);
+  // Anmälda på laget.se som inte finns i truppen – läggs till (eller kopplas) när någon synkar i Lineup
+  return { roster, reg, dec, unknown: regMatch.unmatchedNames };
+}
+
+// ─── Nytt lag efter avslutad match (Jerry 2026-12-09) ─────────────────────────
+// När en internmatch avslutas i Score Tracker görs laget om EN gång för nästa träning:
+// anmälningarna hämtas och alla anmälda fördelas med Auto (de andra tas bort) – samma
+// som Auto-knappen i Lineup. Laget.se visar ofta fortfarande dagens träning en stund,
+// så matchen markeras bara; kollen var femte minut gör jobbet när nästa träning syns.
+// Sedan sköts laget för hand som vanligt.
+
+const AFTER_MATCH_KEY = "auto_lineup_after_match";
+
+/** Markera att laget ska göras om för nästa träning (anropas när en internmatch avslutas). */
+export async function markLineupAfterMatch(matchStart: Date | null | undefined, now = new Date()) {
+  const start = matchStart ?? now;
+  if (now.getTime() - start.getTime() > 12 * 3600_000) return; // match som läggs in i efterhand
+  await setConfigValue(AFTER_MATCH_KEY, JSON.stringify({ matchStart: start.toISOString(), at: now.toISOString() }));
+}
+
+/** Är laget.se:s nästa evenemang en senare träning än matchen? (exporteras för test) */
+export function isLaterEvent(eventStartAt: Date | null, matchStart: Date): boolean {
+  return !!eventStartAt && eventStartAt.getTime() > matchStart.getTime() + 30 * 60_000;
+}
+
+let afterRunning = false;
+export async function afterMatchTick(now = new Date()): Promise<void> {
+  if (afterRunning) return;
+  afterRunning = true;
+  const clear = () => setConfigValue(AFTER_MATCH_KEY, "");
+  try {
+    const raw = await getConfigValue(AFTER_MATCH_KEY);
+    if (!raw) return;
+    const mark = JSON.parse(raw) as { matchStart: string; at: string };
+    // Har nästa träning inte dykt upp på en vecka görs inget
+    if (now.getTime() - new Date(mark.at).getTime() > 7 * 24 * 3600_000) return void (await clear());
+    const ev = await nextEvent();
+    if (!ev.date || !isLaterEvent(eventStart(ev.date, ev.time), new Date(mark.matchStart))) return;
+    const { doc } = await getLineupSnapshot();
+    if (doc.setup?.mode === "external") return void (await clear()); // nästa är match mot annat lag – ingen automatik
+    const att = await fetchAttendance();
+    if (att.error || att.noEvent || att.eventDate !== ev.date) return;
+    const { reg, dec } = registrationsFor(att, doc);
+    const r = await rebuildLineup(reg, dec);
+    await clear();
+    console.log(`[autoLineup] Efter matchen: laget för ${att.eventDate} gjordes om – ${r.placed} anmälda fördelade (${r.teamA}/${r.teamB}).`);
+  } catch (err) {
+    console.error("[autoLineup] efter matchen", err);
+  } finally {
+    afterRunning = false;
+  }
+}
+
 let running = false;
 
 /** Körs var femte minut; gör något en gång per evenemang när tiden är inne. */
@@ -168,17 +234,8 @@ export async function autoLineupTick(now = new Date()): Promise<void> {
       await save({ summary: "Match mot annat lag – ingen automatik." });
       return;
     }
-    const roster = doc.players.filter((p) => !isOpponentPlayerId(p.id));
-    const regMatch = matchRegisteredPlayers(att.registeredNames, roster, doc.lineup);
-    const reg = new Set(regMatch.matchedIds);
-    // Anmälda på laget.se som inte finns i truppen – läggs till (eller kopplas) när någon synkar i Lineup
-    const unknown = regMatch.unmatchedNames;
+    const { roster, reg, dec, unknown } = registrationsFor(att, doc);
     const unknownLine = unknown.length ? `<b>Anmälda på laget.se som inte finns i truppen:</b> ${unknown.join(", ")}. Synka anmälningarna i Lineup för att lägga till eller koppla dem.` : "";
-    // "Kommer" satt bara i appen (finns inte på laget.se) räknas som anmäld för samma evenemang
-    for (const p of [...roster, ...Object.values(doc.lineup)]) {
-      if (p.isRegistered && p.registeredLocal !== undefined && (p.registeredLocal === "" || p.registeredLocal === att.eventDate)) reg.add(p.id);
-    }
-    const dec = new Set(matchDeclinedPlayers(att.declinedNames ?? [], roster, doc.lineup).matchedIds);
     const mm = findMismatch(doc.lineup, reg, dec, roster);
     const hasMismatch = mm.missing.length > 0 || mm.notComing.length > 0 || unknown.length > 0;
     if (!hasMismatch) {
@@ -225,6 +282,6 @@ export async function autoLineupTick(now = new Date()): Promise<void> {
 }
 
 export function startAutoLineupSchedule() {
-  setInterval(() => void autoLineupTick(), 5 * 60_000).unref();
-  setTimeout(() => void autoLineupTick(), 120_000).unref();
+  setInterval(() => { void autoLineupTick(); void afterMatchTick(); }, 5 * 60_000).unref();
+  setTimeout(() => { void autoLineupTick(); void afterMatchTick(); }, 120_000).unref();
 }

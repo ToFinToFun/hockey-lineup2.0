@@ -230,6 +230,8 @@ export const scoreRouter = router({
         });
         scheduleLiveProfileRefresh(); // profilkort med statistik ritas om i bakgrunden
         await unlockLineup().catch(() => undefined); // matchen avslutad – laget låses upp
+        // Internmatch avslutad: laget görs om en gång för nästa träning (server/autoLineup.ts)
+        if (!input.opponentId) await import("../autoLineup").then((m) => m.markLineupAfterMatch(timing.matchStartTime)).catch(() => undefined);
         // Sändes matchen live (pågår eller slutade senaste 3 h): tittare och hjärtan sparas med matchen
         void lastLiveStats(3 * 3600_000).then(async (stats) => {
           if (!stats) return;
