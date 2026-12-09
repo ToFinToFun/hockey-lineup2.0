@@ -106,7 +106,8 @@ function Login() {
 
   const done = (r: { done: boolean; ticket?: string; choices?: { memberId: number; name: string }[] }) => {
     if (!r.done && r.ticket && r.choices) return setChoice({ ticket: r.ticket, choices: r.choices });
-    utils.member.invalidate();
+    // Allt – även behörigheten (auth.me), som annars visar "Medlem" tills den hämtas på nytt
+    utils.invalidate();
     navigate(next);
   };
   const request = trpc.member.requestCode.useMutation({ onSuccess: () => setStep("code"), onError: (e) => toast.error(e.message) });
