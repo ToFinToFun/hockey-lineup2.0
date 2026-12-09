@@ -10,14 +10,14 @@ import { trpc } from "@/lib/trpc";
 import type { ClubOverrides } from "@shared/club";
 
 type Form = {
-  name: string; shortName: string; fullName: string; hubTitle: string; hubSubtitle: string; appUrl: string;
+  name: string; shortName: string; fullName: string; hubTitle: string; hubSubtitle: string; appUrl: string; siteUrl: string;
   hashtags: string; lagetSlug: string;
   whiteName: string; whiteShort: string; whiteColor: string;
   greenName: string; greenShort: string; greenColor: string;
 };
 
 const toForm = (o: ClubOverrides): Form => ({
-  name: o.name ?? "", shortName: o.shortName ?? "", fullName: o.fullName ?? "", hubTitle: o.hubTitle ?? "", hubSubtitle: o.hubSubtitle ?? "", appUrl: o.appUrl ?? "",
+  name: o.name ?? "", shortName: o.shortName ?? "", fullName: o.fullName ?? "", hubTitle: o.hubTitle ?? "", hubSubtitle: o.hubSubtitle ?? "", appUrl: o.appUrl ?? "", siteUrl: o.siteUrl ?? "",
   hashtags: (o.hashtags ?? []).join(" "), lagetSlug: o.laget?.slug ?? "",
   whiteName: o.teams?.white?.name ?? "", whiteShort: o.teams?.white?.shortName ?? "", whiteColor: o.teams?.white?.color ?? "",
   greenName: o.teams?.green?.name ?? "", greenShort: o.teams?.green?.shortName ?? "", greenColor: o.teams?.green?.color ?? "",
@@ -27,7 +27,7 @@ const toOverrides = (f: Form): ClubOverrides => {
   const t = (v: string) => v.trim() || undefined;
   const list = (v: string, re: RegExp) => v.split(re).map((x) => x.trim()).filter(Boolean);
   return {
-    name: t(f.name), shortName: t(f.shortName), fullName: t(f.fullName), hubTitle: t(f.hubTitle), hubSubtitle: t(f.hubSubtitle), appUrl: t(f.appUrl),
+    name: t(f.name), shortName: t(f.shortName), fullName: t(f.fullName), hubTitle: t(f.hubTitle), hubSubtitle: t(f.hubSubtitle), appUrl: t(f.appUrl), siteUrl: t(f.siteUrl),
     hashtags: list(f.hashtags, /[\s,]+/).map((h) => (h.startsWith("#") ? h : `#${h}`)),
     laget: { slug: t(f.lagetSlug) },
     teams: {
@@ -158,6 +158,7 @@ export function ClubPanel() {
       <div className="grid grid-cols-2 gap-2">
         {field("laget.se-lagets adress", "lagetSlug", c.laget.slug)}
         {field("Appens adress", "appUrl", c.appUrl, 200)}
+        {field("Föreningens webbplats", "siteUrl", c.siteUrl, 200)}
       </div>
       <p className="text-[10px] text-white/35">laget.se-adressen är det som står efter www.laget.se/ (t.ex. {c.laget.slug}). Inloggningen till laget.se ställs in på servern.</p>
 

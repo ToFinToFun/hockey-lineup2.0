@@ -47,12 +47,14 @@ export interface ClubProfile {
   laget: { slug: string };
   /** Appens adress (länkar i mejl m.m.) */
   appUrl: string;
+  /** Föreningens webbplats (rutan längst ner på startsidan) – tom = ingen ruta */
+  siteUrl: string;
   /** Början på filnamn vid nedladdning, t.ex. "stalstadens-…" */
   fileSlug: string;
 }
 
 /** Inställningar som kan ändras i appen (sparas i databasen). */
-export type ClubOverrides = Partial<Pick<ClubProfile, "name" | "shortName" | "fullName" | "hubTitle" | "hubSubtitle" | "hashtags" | "appUrl">> & {
+export type ClubOverrides = Partial<Pick<ClubProfile, "name" | "shortName" | "fullName" | "hubTitle" | "hubSubtitle" | "hashtags" | "appUrl" | "siteUrl">> & {
   teams?: { white?: Partial<Omit<ClubTeamProfile, "logo">>; green?: Partial<Omit<ClubTeamProfile, "logo">> };
   laget?: Partial<ClubProfile["laget"]>;
 };

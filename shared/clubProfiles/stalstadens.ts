@@ -26,5 +26,7 @@ export const stalstadens: ClubProfile = {
   hashtags: ["#StålstadensSF", "#Gubbhockey"],
   laget: { slug: "Stalstadens" },
   appUrl: "https://app.stalstadens.se",
+  // Tillfälligt nya.stalstadens.se tills sajten bytt till stalstadens.se (ändras under Inställningar → Klubb)
+  siteUrl: "https://nya.stalstadens.se",
   fileSlug: "stalstadens",
 };

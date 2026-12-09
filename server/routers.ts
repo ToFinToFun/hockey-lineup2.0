@@ -542,6 +542,7 @@ export const appRouter = router({
         hubTitle: z.string().trim().max(40).optional(),
         hubSubtitle: z.string().trim().max(40).optional(),
         appUrl: z.string().trim().max(200).optional(),
+        siteUrl: z.string().trim().max(200).regex(/^(https?:\/\/\S+)?$/, "Adressen ska börja med https://").optional(),
         hashtags: z.array(z.string().trim().min(2).max(40)).max(12).optional(),
         laget: z.object({ slug: z.string().trim().max(60).regex(/^[A-Za-z0-9_-]*$/, "Bara bokstäver a–z, siffror, - och _").optional() }).optional(),
         teams: z.object({
