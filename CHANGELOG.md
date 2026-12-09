@@ -7,6 +7,12 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.27.0 – 2026-12-09
+
+- **Nytt lag efter avslutad match:** när en internmatch avslutas i Score Tracker görs laget om en gång för nästa träning – så fort laget.se visar den hämtas anmälningarna och alla anmälda fördelas med Auto (de som inte är anmälda tas bort). Sedan sköts laget för hand som vanligt.
+- **3 stjärnor vid två nollor:** håller båda målvakterna nollan får båda ★★★ och ingen annan får stjärnor automatiskt. En tredje spelare kan väljas för hand och får då ★.
+- **Medlemsinloggning:** behörigheten (t.ex. Admin) visas direkt efter inloggningen, inte "Medlem" tills sidan laddas om.
+
 ## 3.26.1 – 2026-12-09
 
 - **Matchhistorik på mobil:** matchrutan blev bredare än skärmen (scroll i sidled) när en stjärnrad var lång, t.ex. långt namn med GWG. Rutan håller sig nu inom skärmen och långa stjärnrader bryts på två rader.
