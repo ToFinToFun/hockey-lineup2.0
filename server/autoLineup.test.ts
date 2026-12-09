@@ -35,3 +35,13 @@ describe("Auto-lag", () => {
     expect(new Set([...placed, ...next.players.map((p) => p.id)]).size).toBe(players.length);
   });
 });
+
+describe("nytt lag efter avslutad match", () => {
+  it("väntar tills laget.se visar en senare träning", async () => {
+    const { isLaterEvent } = await import("./autoLineup");
+    const match = new Date(2026, 11, 8, 22, 15);
+    expect(isLaterEvent(new Date(2026, 11, 8, 22, 15), match)).toBe(false); // samma träning
+    expect(isLaterEvent(null, match)).toBe(false);
+    expect(isLaterEvent(new Date(2026, 11, 10, 21, 0), match)).toBe(true); // nästa träning
+  });
+});
