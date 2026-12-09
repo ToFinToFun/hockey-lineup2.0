@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { ArrowLeft, Trash2, Trophy, Clock, Target, Search, Filter, X, Pencil, GripVertical, Plus, ChevronDown, Users, UserCheck, CheckSquare, Square, XCircle, Share2, Star } from "lucide-react";
 import { MatchReportModal, type ReportMatch } from "@/components/score/MatchReportModal";
 import { AddMatchDialog } from "@/components/score/AddMatchDialog";
-import { starCandidates, autoStars, starLine } from "@/lib/starsOfGame";
+import { starCandidates, autoStars, starLine, starCounts } from "@/lib/starsOfGame";
 import { toast } from "sonner";
 import { isSamePlayer } from "@shared/goalPeople";
 
@@ -921,7 +921,7 @@ export default function MatchHistoryPage({ onBack }: MatchHistoryPageProps) {
                 if (cands.length === 0) return null;
                 const saved = (selectedMatchData as { report?: ReportMatch["report"] }).report?.stars;
                 const keys = saved && saved.length === 3 && saved.every((k) => cands.some((c) => c.key === k)) ? saved : autoStars(cands, selectedMatchData.id);
-                const marks = ["⭐⭐⭐", "⭐⭐", "⭐"];
+                const marks = starCounts(keys.map((k) => cands.find((x) => x.key === k)).filter((c): c is NonNullable<typeof c> => !!c)).map((n) => "⭐".repeat(n));
                 return (
                   <div className="bg-white/[0.04] rounded-xl p-3 border border-white/10">
                     <h3 className="text-[#ECEDEE] font-semibold text-sm mb-2 flex items-center gap-1.5">

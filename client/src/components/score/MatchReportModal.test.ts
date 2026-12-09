@@ -37,8 +37,8 @@ describe("matchrapport", () => {
     // 3–2 till Vita: Vitas tredje mål (21:40) är matchvinnande
     expect(d.goals.map((g) => g.gwg)).toEqual([false, false, false, false, true]);
     expect(d.whiteName).toBe("Vita");
-    expect(d.stars[0]).toEqual({ name: "Kalle", stat: "2G 1A 3P", gwg: true });
-    expect(buildReportData(match, stars, null, [false, true, true]).stars[0]).toEqual({ name: "Kalle", stat: "", gwg: false });
+    expect(d.stars[0]).toEqual({ name: "Kalle", stat: "2G 1A 3P", gwg: true, count: 3 });
+    expect(buildReportData(match, stars, null, [false, true, true]).stars[0]).toEqual({ name: "Kalle", stat: "", gwg: false, count: 3 });
   });
 
   it("bildtext enligt mallen", () => {

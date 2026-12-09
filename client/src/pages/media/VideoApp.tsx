@@ -18,7 +18,7 @@ import { VIDEO_TIMING, STILL_POSITIONS, DEFAULT_STILL_POSITION, addedDuration, v
 const MediaRenderer = lazy(() => import("./MediaApp"));
 import { trpc } from "@/lib/trpc";
 import { useSponsors, pickLeastShown, type Sponsor } from "@/lib/sponsors";
-import { starCandidates, autoStars, type StarCandidate } from "@/lib/starsOfGame";
+import { starCandidates, autoStars, starCounts, type StarCandidate } from "@/lib/starsOfGame";
 import type { ReportMatch } from "@/components/score/MatchReportModal";
 import { renderCard, defaultCardFor, DEFAULT_SETTINGS as CARD_DEFAULTS, type CardSettings } from "@shared/cardRender";
 import { cellsFor } from "@shared/cardStats";
@@ -286,7 +286,7 @@ export default function VideoApp() {
       setPlayerId(reg?.id ?? ""); setSide(goal.team);
       if (!reg && goal.scorer) setManualName(goal.scorer);
     } else if (kind === "stars" && star) {
-      setHeading(`Matchens ${"★".repeat(4 - starRank)}`); setHeadline(""); setSubline(starLine(star));
+      setHeading(`Matchens ${"★".repeat(starCounts(stars)[starRank - 1] ?? 4 - starRank)}`); setHeadline(""); setSubline(starLine(star));
       const sid = star.key && players.some((p) => p.id === star.key) ? star.key : byName(star.name)?.id ?? "";
       setPlayerId(sid); setSide(star.team);
       if (!sid) { setManualName(star.name); setManualNumber(star.number); }
@@ -354,7 +354,8 @@ export default function VideoApp() {
     if (statsMode === "match") {
       if (!match || !matchCandidate) return null;
       const rank = stars.findIndex((c) => c.key === matchCandidate.key);
-      const r = matchStatCells(matchCandidate, match, rank >= 0 ? rank + 1 : null);
+      // Antal stjärnor → plats (★★★ = 1); två nollor ger ★★★ på båda
+      const r = matchStatCells(matchCandidate, match, rank >= 0 ? 4 - starCounts(stars)[rank] : null);
       return { ...r, title: `Matchen ${matchDateLine(match).split(" · ")[0].toLowerCase()}` };
     }
     const r = cellsFor(statsMode, playerStats);
@@ -664,7 +665,7 @@ export default function VideoApp() {
           )}
           {kind === "stars" && (
             <div className="flex gap-1.5">
-              {([1, 2, 3] as const).map((r) => <button key={r} onClick={() => setStarRank(r)} className={chip(starRank === r)}>{"★".repeat(4 - r)} {match ? stars[r - 1]?.name ?? "" : ""}</button>)}
+              {([1, 2, 3] as const).map((r) => <button key={r} onClick={() => setStarRank(r)} className={chip(starRank === r)}>{"★".repeat(starCounts(stars)[r - 1] ?? 4 - r)} {match ? stars[r - 1]?.name ?? "" : ""}</button>)}
             </div>
           )}
           {needsPlayer && (

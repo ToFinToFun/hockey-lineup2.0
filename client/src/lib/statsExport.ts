@@ -246,7 +246,7 @@ export function buildStatsExport(d: StatsExportData): string {
         out.push(`- ${g.minute != null ? `${g.minute}′` : "–"} ${g.score} ${team}: ${g.scorer || "okänd"}${g.assist ? ` (${g.assist})` : ""}${g.type ? ` [${g.type}]` : ""}${g.gwg ? " – matchvinnande" : ""}`);
       }
     } else out.push("Inga mål registrerade.");
-    if (m.stars.length) out.push(`Matchens stjärnor: ${m.stars.map((n, i) => `${"★".repeat(3 - i)} ${n}`).join(", ")}`);
+    if (m.stars.length) out.push(`Matchens stjärnor: ${m.stars.map((n, i) => `${"★".repeat(m.starCounts?.[i] ?? 3 - i)} ${n}`).join(", ")}`);
     for (const k of ["white", "green"] as const) {
       const lines = m.teams[k];
       if (!lines.length) continue;

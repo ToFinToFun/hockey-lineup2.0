@@ -9,6 +9,7 @@ import { iceTimeBySlot, matchMinutes, slotKind } from "../shared/iceTime";
 import { isTeamAWhite, normalizeTeamKey, type TeamKey } from "../shared/teams";
 import { normalizeGoalType } from "./playerHistory";
 import { starsOfMatch } from "./starStats";
+import { starCounts } from "../client/src/lib/starsOfGame";
 
 type Slot = { id?: string; name?: string; number?: string };
 export type ExportMatchInput = {
@@ -23,7 +24,7 @@ export interface ExportLine { label: string; players: Array<{ name: string; pos:
 export interface ExportMatch {
   id: number; start: string; location: string; opponent: string | null; title: string;
   white: number; green: number; minutes: number;
-  goals: ExportGoal[]; stars: string[]; teams: Record<TeamKey, ExportLine[]>;
+  goals: ExportGoal[]; stars: string[]; /** Antal stjärnor per namn i stars (två nollor ger 3 på båda) */ starCounts: number[]; teams: Record<TeamKey, ExportLine[]>;
 }
 
 const bare = (n: string | undefined) => (n ?? "").replace(/\s*#\d*\s*$/, "").trim();
@@ -84,7 +85,8 @@ export function matchLog(matches: ExportMatchInput[], registry: Map<string, stri
         .map(([label, g]) => ({ label, players: g.players.sort((p, q) => (order[p.pos] ?? 9) - (order[q.pos] ?? 9)) }));
     }
 
-    const stars = starsOfMatch(m as never).map((c) => bare(c.name));
+    const starList = starsOfMatch(m as never);
+    const stars = starList.map((c) => bare(c.name));
     return {
       id: m.id,
       start: new Date(m.matchStartTime ?? m.createdAt ?? 0).toISOString(),
@@ -92,7 +94,7 @@ export function matchLog(matches: ExportMatchInput[], registry: Map<string, stri
       opponent: m.opponentId != null ? opponents.get(m.opponentId) ?? "Okänt lag" : null,
       title: m.report?.title ?? "",
       white: m.teamWhiteScore, green: m.teamGreenScore, minutes: len,
-      goals: outGoals, stars, teams,
+      goals: outGoals, stars, starCounts: starCounts(starList), teams,
     };
   });
 }

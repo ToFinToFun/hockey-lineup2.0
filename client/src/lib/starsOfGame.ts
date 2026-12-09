@@ -8,7 +8,9 @@ import { goalsOldestFirst, winningGoalIndex } from "@shared/goalOrder";
  *  - Målvakt (Jerry 2026-12-08): insläppta räknas om till gjorda mål – 1 insläppt = 3,1 mål,
  *    2 = 2,1 mål, 3 = 1,1 mål (alltså lite bättre än en utespelare med lika många mål),
  *    4 eller fler = inget. Vinst +1 som för utespelarna.
- *    Hållen nolla ger alltid ★★★. Håller flera nollan avgör slumpen ordningen.
+ *    Hållen nolla ger alltid ★★★. Håller två målvakter nollan får båda ★★★ och ingen
+ *    annan får någon stjärna automatiskt. För hand kan en tredje spelare väljas – den
+ *    får ★ (ingen får ★★ den matchen). Jerry 2026-12-09, se starCounts.
  *  - Räcker inte poängen till tre fylls det på med slumpade spelare – samma
  *    slump för samma match, så att valet inte hoppar runt.
  * Valet kan ändras för hand och sparas på matchen.
@@ -151,6 +153,8 @@ export function autoStars(candidates: StarCandidate[], seed: number): string[] {
     const j = Math.floor(rndShutout() * (i + 1));
     [shutouts[i], shutouts[j]] = [shutouts[j], shutouts[i]];
   }
+  // Två nollor: bara målvakterna, båda med ★★★
+  if (shutouts.length >= 2) return shutouts.slice(0, 2).map((c) => c.key);
   const picked: StarCandidate[] = shutouts.slice(0, 3);
   const rest = candidates.filter((c) => c.score > 0 && !picked.includes(c)).sort((a, b) => b.score - a.score);
   for (const c of rest) if (picked.length < 3) picked.push(c);
@@ -164,6 +168,17 @@ export function autoStars(candidates: StarCandidate[], seed: number): string[] {
     picked.push(...rest.slice(0, 3 - picked.length));
   }
   return picked.slice(0, 3).map((c) => c.key);
+}
+
+/**
+ * Antal stjärnor för var och en i listan, i samma ordning: normalt 3, 2, 1.
+ * Är de två första målvakter som hållit nollan får båda 3, och en eventuell tredje
+ * (vald för hand) får 1 – ingen får 2 den matchen.
+ */
+export function starCounts(stars: Array<Pick<StarCandidate, "position" | "goalsAgainst">>): number[] {
+  const shutout = (c?: Pick<StarCandidate, "position" | "goalsAgainst">) => c?.position === "MV" && c.goalsAgainst === 0;
+  if (shutout(stars[0]) && shutout(stars[1])) return stars.map((_, i) => (i < 2 ? 3 : 1));
+  return stars.map((_, i) => Math.max(1, 3 - i));
 }
 
 /** Statistik på engelska som "Stars of the Game": "2G 3A 5P", målvakt "0 GA". */

@@ -477,7 +477,7 @@ export default function MediaApp({ renderPostId, onRendered }: { renderPostId?: 
     }
     if (s.kind === "result" && reportData) {
       const head = `${reportData.whiteName} ${reportData.whiteScore}–${reportData.greenScore} ${reportData.greenName}`;
-      const stars = reportData.stars.map((st, i) => `${"⭐".repeat(3 - i)} ${st.name}${st.stat ? ` (${st.stat})` : ""}`).join("\n");
+      const stars = reportData.stars.map((st, i) => `${"⭐".repeat(st.count ?? 3 - i)} ${st.name}${st.stat ? ` (${st.stat})` : ""}`).join("\n");
       return [s.title || reportData.title || "Slutresultat", head, reportData.dateLine, stars, s.sponsorName ? `Presenteras av ${s.sponsorName}` : "", tags.join(" ")].filter(Boolean).join("\n\n");
     }
     if (s.kind === "cards") {

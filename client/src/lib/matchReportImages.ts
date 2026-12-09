@@ -36,7 +36,8 @@ export interface ReportData {
   dateLine: string; // "Tisdag 29/9"
   goals: ReportGoal[]; // i tidsordning, äldst först
   /** Stars of the Game, 1:a först: namn och statistik (tom = visas inte) */
-  stars: Array<{ name: string; stat: string; gwg?: boolean }>;
+  /** count = antal stjärnor (3/2/1; två nollor ger 3 på båda) – saknas den gäller ordningen */
+  stars: Array<{ name: string; stat: string; gwg?: boolean; count?: number }>;
   /** Matchens sponsor ("presenteras av") */
   sponsor: { name: string; logo: string | null } | null;
   /** Lagens loggor (null = färgad cirkel – t.ex. motståndare utan logga) */
@@ -337,7 +338,7 @@ export async function renderResultImage(d: ReportData): Promise<HTMLCanvasElemen
     const starW = 30;
     d.stars.slice(0, 3).forEach((st, i) => {
       const y = 925 + i * 62;
-      const count = 3 - i;
+      const count = st.count ?? 3 - i;
       const nameFont = `600 ${i === 0 ? 38 : 34}px ${BODY}`;
       ctx.font = nameFont;
       const name = fit(ctx, st.name, IG_W - 2 * (3 * starW + 170));

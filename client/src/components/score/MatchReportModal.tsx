@@ -8,7 +8,7 @@ import { isTeamAWhite, teamName } from "@shared/teams";
 import { teamLogo, club, clubHeading } from "@shared/club";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
-import { starCandidates, autoStars, starLine, starStat, type StarCandidate } from "@/lib/starsOfGame";
+import { starCandidates, autoStars, starLine, starStat, starCounts, type StarCandidate } from "@/lib/starsOfGame";
 import { X, Download, Copy, Share2, Loader2, Check, Star, RotateCcw, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useSponsors, logoForName, randomSponsorName } from "@/lib/sponsors";
@@ -100,7 +100,7 @@ export function buildReportData(
     dateLine: [dateLine(match.matchStartTime ?? match.matchEndTime ?? match.createdAt), showLocation ? match.location : null].filter(Boolean).join(" · "),
     goals,
     // Bilden: bara namn och (valfritt) statistik – ingen position
-    stars: stars.map((c, i) => ({ name: c.number ? `${c.name} #${c.number}` : c.name, stat: showStats[i] === false ? "" : starStat(c), gwg: showStats[i] !== false && c.gwg })),
+    stars: stars.map((c, i) => ({ name: c.number ? `${c.name} #${c.number}` : c.name, stat: showStats[i] === false ? "" : starStat(c), gwg: showStats[i] !== false && c.gwg, count: starCounts(stars)[i] })),
     sponsor,
     logoWhite: external ? club().logo : teamLogo("white"),
     logoGreen: external ? (opponent?.logoUrl ?? null) : teamLogo("green"),
@@ -111,7 +111,7 @@ export function buildReportData(
 
 /** Bildtexten enligt klubbens mall (exporteras för test). */
 export function buildCaption(stars: StarCandidate[], sponsorName: string | null, tags: string[], showStats: boolean[] = [true, true, true]): string {
-  const marks = ["⭐⭐⭐", "⭐⭐", "⭐"];
+  const marks = starCounts(stars).map((n) => "⭐".repeat(n));
   const parts: string[] = [];
   if (stars.length) parts.push(["Kvällens Stars of the Game", ...stars.map((c, i) => `${marks[i]} ${starLine(c, { position: false, stats: showStats[i] !== false })}`)].join("\n"));
   if (sponsorName) parts.push(`Dagens mål presenterades av ${sponsorName}`);
@@ -254,7 +254,7 @@ export function MatchReportModal({ match, onClose }: { match: ReportMatch; onClo
         const photo = card ? await load(`/api/players/${encodeURIComponent(c.key)}/card-source?v=${v}`) : null;
         const mask = card && photo ? await load(`/api/players/${encodeURIComponent(c.key)}/card-mask?v=${v}`) : null;
         const won = whiteWon === null ? null : (c.team === "white") === whiteWon;
-        const settings = starCardSettings(card && photo ? (card.settings as Partial<CardSettings>) : null, c, (i + 1) as 1 | 2 | 3, matchLine, won, !!match.opponentId);
+        const settings = starCardSettings(card && photo ? (card.settings as Partial<CardSettings>) : null, c, (4 - starCounts(stars)[i]) as 1 | 2 | 3, matchLine, won, !!match.opponentId);
         const canvas = await renderStarPost(settings, photo, mask, bg);
         const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", 0.9));
         return blob ? { key: c.key, name: c.name, hasCard: !!(card && photo), blob, url: URL.createObjectURL(blob) } : null;
@@ -338,7 +338,8 @@ export function MatchReportModal({ match, onClose }: { match: ReportMatch; onClo
 
   const nothing = !include.result && !include.goals && !starPosts.some((p, i) => p && includeStars[i]);
   const select = "w-full rounded-lg bg-white/5 border border-white/10 text-white text-sm px-2.5 py-1.5";
-  const starMarks = ["⭐⭐⭐", "⭐⭐", "⭐"];
+  // Två nollor: ⭐⭐⭐ ⭐⭐⭐ ⭐ (starCounts) – annars ⭐⭐⭐ ⭐⭐ ⭐
+  const starMarks = starCounts([0, 1, 2].map((i) => stars[i] ?? { position: "", goalsAgainst: null })).map((n) => "⭐".repeat(n));
 
   return (
     <div className="fixed inset-0 z-[99999] flex items-stretch sm:items-center justify-center sm:p-4 bg-black/85 backdrop-blur" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -383,7 +384,7 @@ export function MatchReportModal({ match, onClose }: { match: ReportMatch; onClo
                       </button>
                       <button onClick={() => setIncludeStars((v) => v.map((x, k) => (k === i ? !x : x)))} aria-pressed={includeStars[i]}
                         className={`absolute top-1 left-1 flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded-full ${includeStars[i] ? "bg-amber-300 text-amber-950" : "bg-black/70 text-white/60 border border-white/20"}`}>
-                        {includeStars[i] ? <Check className="w-2.5 h-2.5" /> : <span className="w-2.5 h-2.5 rounded-sm border border-white/50" />}{"★".repeat(3 - i)}
+                        {includeStars[i] ? <Check className="w-2.5 h-2.5" /> : <span className="w-2.5 h-2.5 rounded-sm border border-white/50" />}{"★".repeat(starCounts(stars)[i] ?? 3 - i)}
                       </button>
                       {!p.hasCard && <span className="pointer-events-none absolute bottom-1 inset-x-1 text-[8px] text-center bg-black/70 text-white/70 rounded px-1 py-0.5">Inget sparat kort</span>}
                     </div>
@@ -433,6 +434,7 @@ export function MatchReportModal({ match, onClose }: { match: ReportMatch; onClo
                   <div key={i} className="flex items-center gap-2">
                     <span className="w-12 shrink-0 text-xs">{starMarks[i]}</span>
                     <select value={starKeys[i] ?? ""} onChange={(e) => setStar(i, e.target.value)} className={`${select} flex-1 min-w-0`} aria-label={`Stjärna ${i + 1}`}>
+                      {!starKeys[i] && <option value="" className="text-black">– Ingen –</option>}
                       {candidates.map((c) => (
                         <option key={c.key} value={c.key} className="text-black">{starLine(c)}{c.team === "white" ? " – Vita" : " – Gröna"}</option>
                       ))}

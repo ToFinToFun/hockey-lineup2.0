@@ -3,7 +3,7 @@
  * Samma stjärnor som i matchrapporten – de sparade om de finns, annars de
  * automatiska (starsOfGame). Motståndarnas spelare räknas inte.
  */
-import { starCandidates, autoStars } from "../client/src/lib/starsOfGame";
+import { starCandidates, autoStars, starCounts as countsOf } from "../client/src/lib/starsOfGame";
 import { isOpponentPlayerId } from "../shared/matchSetup";
 
 export interface StarCount { key: string; name: string; number: string; team: "white" | "green"; stars3: number; stars2: number; stars1: number; total: number; points: number }
@@ -28,12 +28,14 @@ export function starsOfMatch(m: MatchLike) {
 export function starCounts(matches: MatchLike[]): StarCount[] {
   const by = new Map<string, StarCount>();
   for (const m of matches) {
-    starsOfMatch(m).forEach((c, i) => {
+    const list = starsOfMatch(m);
+    const n = countsOf(list);
+    list.forEach((c, i) => {
       if (isOpponentPlayerId(c.key)) return;
       const s = by.get(c.key) ?? { key: c.key, name: c.name, number: c.number, team: c.team, stars3: 0, stars2: 0, stars1: 0, total: 0, points: 0 };
-      if (i === 0) s.stars3++; else if (i === 1) s.stars2++; else s.stars1++;
+      if (n[i] === 3) s.stars3++; else if (n[i] === 2) s.stars2++; else s.stars1++;
       s.total++;
-      s.points += 3 - i;
+      s.points += n[i];
       by.set(c.key, s);
     });
   }

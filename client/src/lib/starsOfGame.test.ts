@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { starCandidates, autoStars, starLine, goalkeeperGoals } from "./starsOfGame";
+import { starCandidates, autoStars, starLine, goalkeeperGoals, starCounts } from "./starsOfGame";
 
 const lineup = {
   teamAName: "VITA",
@@ -82,10 +82,18 @@ describe("namn och nummer", () => {
     const goals = [1, 2, 3].map(() => ({ team: "white" as const, scorer: "Jerry Paasovaara #63", scorerId: "p1" }));
     const c = starCandidates({ teamWhiteScore: 3, teamGreenScore: 0, goalHistory: goals, lineup });
     expect(autoStars(c, 5)[0]).toBe("gkW"); // före hattricket
+  });
+
+  it("två nollor: båda målvakterna ★★★, ingen annan automatiskt; en tredje vald för hand får ★", () => {
     const zero = starCandidates({ teamWhiteScore: 0, teamGreenScore: 0, goalHistory: [], lineup });
-    const firsts = new Set(Array.from({ length: 40 }, (_, seed) => autoStars(zero, seed + 1)[0]));
-    expect(firsts).toEqual(new Set(["gkW", "gkG"]));
-    expect(autoStars(zero, 11)).toEqual(autoStars(zero, 11));
-    expect(autoStars(zero, 11).slice(0, 2).sort()).toEqual(["gkG", "gkW"]);
+    const auto = autoStars(zero, 11);
+    expect([...auto].sort()).toEqual(["gkG", "gkW"]);
+    const pick = (keys: string[]) => keys.map((k) => zero.find((c) => c.key === k)!);
+    expect(starCounts(pick(auto))).toEqual([3, 3]);
+    expect(starCounts(pick([...auto, "p1"]))).toEqual([3, 3, 1]);
+    // Vanlig match: 3, 2, 1
+    const c = starCandidates({ teamWhiteScore: 1, teamGreenScore: 0, goalHistory: [{ team: "white", scorer: "Jerry Paasovaara #63", scorerId: "p1" }], lineup });
+    expect(starCounts(pick.call(null, []) as never)).toEqual([]);
+    expect(starCounts(autoStars(c, 1).map((k) => c.find((x) => x.key === k)!))).toEqual([3, 2, 1]);
   });
 });
