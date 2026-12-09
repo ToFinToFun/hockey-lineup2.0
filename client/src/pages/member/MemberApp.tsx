@@ -94,9 +94,9 @@ function Login() {
   const search = useSearch();
   const params = new URLSearchParams(search);
   const token = params.get("t");
-  // Tillbaka dit man var på väg (t.ex. länken i kallelsen)
+  // Tillbaka dit man var på väg (t.ex. länken i kallelsen), annars startsidan med allt man har tillgång till
   // Bara sökvägar i appen (inte //annan-sajt)
-  const next = /^\/(?!\/)[\w\-/]*$/.test(params.get("next") ?? "") ? params.get("next")! : "/mina";
+  const next = /^\/(?!\/)[\w\-/]*$/.test(params.get("next") ?? "") ? params.get("next")! : "/";
   const utils = trpc.useUtils();
   const me = trpc.member.me.useQuery();
   const [email, setEmail] = useState("");
