@@ -11,7 +11,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { AccessPanel } from "@/components/auth/AccessPanel";
 import { AppVersion } from "@/components/AppVersion";
-import { BarChart3, Users, ChevronRight, Trophy, ClipboardList, Timer, TrendingUp, Sparkles, History, Settings as SettingsIcon, Image as ImageIcon, Radio, CalendarDays, UserRound, ListChecks, Globe, ExternalLink } from "lucide-react";
+import { BarChart3, Users, ChevronRight, Trophy, ClipboardList, Timer, TrendingUp, Sparkles, History, Settings as SettingsIcon, Image as ImageIcon, Radio, CalendarDays, UserRound, ListChecks, ExternalLink } from "lucide-react";
 
 // Keep the hub artwork on the same origin as the application. The old external
 // CDN links can expire or reject requests in production, while Vite serves
@@ -470,8 +470,16 @@ export default function Hub() {
           <a href={club().siteUrl} target="_blank" rel="noopener" className="block">
             <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] hover:border-white/30 transition-all duration-300 cursor-pointer">
               <div className="p-5 sm:p-6 flex items-center gap-4">
-                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-white/[0.06] border border-white/15 flex items-center justify-center">
-                  <Globe size={24} className="text-white/80" />
+                {/* Liten webbläsare med sajtens utseende: mörkblå sida med klubbens logga */}
+                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden border border-white/20 bg-[#0b1324] flex flex-col">
+                  <div className="h-2.5 sm:h-3 bg-[#1a2333] flex items-center gap-[3px] px-1.5 flex-shrink-0">
+                    <span className="w-1 h-1 rounded-full bg-white/40" />
+                    <span className="w-1 h-1 rounded-full bg-white/40" />
+                    <span className="w-1 h-1 rounded-full bg-[#2e8b3e]" />
+                  </div>
+                  <div className="flex-1 flex items-center justify-center p-1">
+                    <img src={club().logo} alt="" className="max-w-full max-h-full object-contain" />
+                  </div>
                 </div>
                 <div className="flex-1 min-w-0">
                   <h2 className="text-lg sm:text-xl font-bold tracking-tight">Webbplatsen</h2>
