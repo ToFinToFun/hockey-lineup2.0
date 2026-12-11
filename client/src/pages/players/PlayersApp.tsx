@@ -249,8 +249,9 @@ export default function PlayersApp() {
                 </span>
                 <span className="text-[11px] w-8 text-white/60" title={r.position ? positionName(r.position) : "Ingen position"}>{posLabel(r.position) || "–"}</span>
                 <span className={`text-[11px] w-10 ${r.teamColor === "green" ? "text-emerald-400" : r.teamColor === "white" ? "text-white" : "text-white/20"}`}>{teamLabel(r.teamColor) || "–"}</span>
-                {r.externalId && <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300/80" title="Kopplad till medlemsregistret på sajten">registret</span>}
-                {!r.isMember && <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">ej medlem</span>}
+                {r.isMember
+                  ? <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300" title={r.externalId ? "Kopplad till medlemsregistret på sajten" : undefined}>medlem</span>
+                  : <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">ej medlem</span>}
                 {!r.active && <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-white/40">inaktiv</span>}
               </button>
             ))}
