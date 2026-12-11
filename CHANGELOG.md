@@ -7,6 +7,11 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.32.0 – 2026-12-11
+
+- **Spelarprofilen – välj period:** Säsong, Slutspel, Försäsong, Månad, Vecka och Totalt som i Statistik. Gäller profilen, speltiden och jämförelsen. Öppnad från Statistik följer den vald period.
+- **Jämförelsen i mobilen:** får plats utan att scrolla i sidled.
+
 ## 3.31.0 – 2026-12-11
 
 - **Spelare för medlemmar:** en inloggad medlem utan behörighet till Spelare ser sin egen profil (statistik, speltid, form) – ingen lista och ingen redigering.
