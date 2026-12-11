@@ -126,40 +126,19 @@ export default function Hub() {
           </Link>
           )}
 
-          {/* Mustaschkampen – medlemmarna laddar upp egna bilder (november) */}
-          {campaign && (
-          <Link href="/mustaschkampen">
-            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] transition-all duration-300 cursor-pointer" style={{ borderColor: campaign.open ? `${campaign.accent}66` : undefined }}>
+          {/* Aktiviteter */}
+          {hasModule("activities") && (
+          <Link href="/aktiviteter">
+            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] hover:border-emerald-400/60 transition-all duration-300 cursor-pointer">
               <div className="p-5 sm:p-6 flex items-center gap-4">
-                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center">
-                  {campaign.logo ? <img src={campaign.logo} alt="" className="max-w-full max-h-full" /> : <Sparkles size={24} style={{ color: campaign.accent ?? undefined }} />}
+                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-emerald-400/10 border border-emerald-400/20 flex items-center justify-center">
+                  <CalendarDays size={24} className="text-emerald-300" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">{campaign.name}</h2>
-                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">{campaign.open ? "Ladda upp en bild på din mustasch" : "Stängd för andra – öppen i november"}</p>
+                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">Aktiviteter</h2>
+                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">Träningar, matcher och möten – kallelse och anmälan</p>
                 </div>
-                <ChevronRight size={20} className="text-white/20 transition-colors flex-shrink-0" />
-              </div>
-            </div>
-          </Link>
-          )}
-
-          {/* Omröstningar – syns när något är öppet (admin ser alltid rutan för att kunna skapa) */}
-          {(openPolls.length > 0 || isAdmin) && (
-          <Link href="/omrostningar">
-            <div className={`group relative overflow-hidden rounded-2xl border transition-all duration-300 cursor-pointer ${openPolls.length ? "bg-gradient-to-br from-[#2a2208] to-[#121008] border-amber-400/45 hover:border-amber-300" : "bg-gradient-to-br from-[#1a1a1a] to-[#111] border-[#2a2a2a] hover:border-amber-400/50"}`}>
-              <div className="p-5 sm:p-6 flex items-center gap-4">
-                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center">
-                  <ListChecks size={24} className="text-amber-300" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h2 className="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
-                    Omröstningar
-                    {openPolls.length > 0 && <span className="text-[11px] font-bold bg-amber-400 text-black rounded-full px-2 py-0.5">{openPolls.length}</span>}
-                  </h2>
-                  <p className="text-white/40 text-xs sm:text-sm mt-0.5 truncate">{openPolls.length ? openPolls.map((p) => p.title).join(" · ") : "Inget öppet just nu – skapa en ny"}</p>
-                </div>
-                <ChevronRight size={20} className="text-white/20 group-hover:text-amber-300 transition-colors flex-shrink-0" />
+                <ChevronRight size={20} className="text-white/20 group-hover:text-emerald-300 transition-colors flex-shrink-0" />
               </div>
             </div>
           </Link>
@@ -232,23 +211,6 @@ export default function Hub() {
             </div>
           </Link>
           )}
-          {/* Aktiviteter */}
-          {hasModule("activities") && (
-          <Link href="/aktiviteter">
-            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] hover:border-emerald-400/60 transition-all duration-300 cursor-pointer">
-              <div className="p-5 sm:p-6 flex items-center gap-4">
-                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-emerald-400/10 border border-emerald-400/20 flex items-center justify-center">
-                  <CalendarDays size={24} className="text-emerald-300" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">Aktiviteter</h2>
-                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">Träningar, matcher och möten – kallelse och anmälan</p>
-                </div>
-                <ChevronRight size={20} className="text-white/20 group-hover:text-emerald-300 transition-colors flex-shrink-0" />
-              </div>
-            </div>
-          </Link>
-          )}
 
           {/* Match History Card */}
           {hasModule("matches") && (
@@ -291,53 +253,19 @@ export default function Hub() {
           </Link>
           )}
 
-          {hasModule("players") && (
-          <Link href="/players">
-            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] hover:border-sky-500/60 transition-all duration-300 cursor-pointer">
+          {/* Matchrapport för senaste matchen (delad länk utan Matchhistorik) */}
+          {hasModule("report") && !hasModule("matches") && (
+          <Link href="/rapport">
+            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] hover:border-amber-400/60 transition-all duration-300 cursor-pointer">
               <div className="p-5 sm:p-6 flex items-center gap-4">
-                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center">
-                  <Users size={24} className="text-sky-400" />
+                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center">
+                  <ImageIcon size={24} className="text-amber-300" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">Spelare</h2>
-                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">Spelarregister: namn, nummer, position, lag och medlemskap</p>
+                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">Matchrapport</h2>
+                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">Rapport och Instagram-bilder för senaste matchen</p>
                 </div>
-                <ChevronRight size={20} className="text-white/20 group-hover:text-sky-400 transition-colors flex-shrink-0" />
-              </div>
-            </div>
-          </Link>
-          )}
-
-
-          {/* Stats Card */}
-          {hasModule("stats") && (
-          <Link href="/stats">
-            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] hover:border-amber-500/60 transition-all duration-300 cursor-pointer">
-              {/* Accent line */}
-              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-amber-500 to-amber-500/30 opacity-0 group-hover:opacity-100 transition-opacity" />
-
-              <div className="p-5 sm:p-6 flex items-center gap-4">
-                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
-                  <TrendingUp size={24} className="text-amber-500" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">Statistik</h2>
-                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">
-                    Poängligan, utmärkelser och spelarstatistik
-                  </p>
-                  <div className="flex items-center gap-3 mt-2">
-                    <span className="inline-flex items-center gap-1 text-[10px] text-white/30 bg-white/5 px-2 py-0.5 rounded-full">
-                      <Trophy size={10} /> Utmärkelser
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[10px] text-white/30 bg-white/5 px-2 py-0.5 rounded-full">
-                      <BarChart3 size={10} /> Poängligan
-                    </span>
-                  </div>
-                </div>
-                <ChevronRight
-                  size={20}
-                  className="text-white/20 group-hover:text-amber-500 transition-colors flex-shrink-0"
-                />
+                <ChevronRight size={20} className="text-white/20 group-hover:text-amber-300 transition-colors flex-shrink-0" />
               </div>
             </div>
           </Link>
@@ -377,19 +305,52 @@ export default function Hub() {
           </Link>
           )}
 
-          {/* Matchrapport för senaste matchen (delad länk utan Matchhistorik) */}
-          {hasModule("report") && !hasModule("matches") && (
-          <Link href="/rapport">
-            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] hover:border-amber-400/60 transition-all duration-300 cursor-pointer">
+          {/* Stats Card */}
+          {hasModule("stats") && (
+          <Link href="/stats">
+            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] hover:border-amber-500/60 transition-all duration-300 cursor-pointer">
+              {/* Accent line */}
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-amber-500 to-amber-500/30 opacity-0 group-hover:opacity-100 transition-opacity" />
+
               <div className="p-5 sm:p-6 flex items-center gap-4">
-                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center">
-                  <ImageIcon size={24} className="text-amber-300" />
+                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
+                  <TrendingUp size={24} className="text-amber-500" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">Matchrapport</h2>
-                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">Rapport och Instagram-bilder för senaste matchen</p>
+                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">Statistik</h2>
+                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">
+                    Poängligan, utmärkelser och spelarstatistik
+                  </p>
+                  <div className="flex items-center gap-3 mt-2">
+                    <span className="inline-flex items-center gap-1 text-[10px] text-white/30 bg-white/5 px-2 py-0.5 rounded-full">
+                      <Trophy size={10} /> Utmärkelser
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[10px] text-white/30 bg-white/5 px-2 py-0.5 rounded-full">
+                      <BarChart3 size={10} /> Poängligan
+                    </span>
+                  </div>
                 </div>
-                <ChevronRight size={20} className="text-white/20 group-hover:text-amber-300 transition-colors flex-shrink-0" />
+                <ChevronRight
+                  size={20}
+                  className="text-white/20 group-hover:text-amber-500 transition-colors flex-shrink-0"
+                />
+              </div>
+            </div>
+          </Link>
+          )}
+
+          {hasModule("players") && (
+          <Link href="/players">
+            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] hover:border-sky-500/60 transition-all duration-300 cursor-pointer">
+              <div className="p-5 sm:p-6 flex items-center gap-4">
+                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center">
+                  <Users size={24} className="text-sky-400" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">Spelare</h2>
+                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">Spelarregister: namn, nummer, position, lag och medlemskap</p>
+                </div>
+                <ChevronRight size={20} className="text-white/20 group-hover:text-sky-400 transition-colors flex-shrink-0" />
               </div>
             </div>
           </Link>
@@ -408,24 +369,6 @@ export default function Hub() {
                   <p className="text-white/40 text-xs sm:text-sm mt-0.5">Instagram-bilder: lagets uppställning, nyheter och teman</p>
                 </div>
                 <ChevronRight size={20} className="text-white/20 group-hover:text-fuchsia-300 transition-colors flex-shrink-0" />
-              </div>
-            </div>
-          </Link>
-          )}
-
-          {/* Inställningar */}
-          {isAdmin && (
-          <Link href="/installningar">
-            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] hover:border-slate-400/60 transition-all duration-300 cursor-pointer">
-              <div className="p-5 sm:p-6 flex items-center gap-4">
-                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-400/10 border border-slate-400/20 flex items-center justify-center">
-                  <SettingsIcon size={24} className="text-slate-300" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">Inställningar</h2>
-                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">PIR, sponsorer, perioder, laget.se och om appen</p>
-                </div>
-                <ChevronRight size={20} className="text-white/20 group-hover:text-slate-300 transition-colors flex-shrink-0" />
               </div>
             </div>
           </Link>
@@ -465,6 +408,63 @@ export default function Hub() {
           </Link>
           )}
 
+          {/* Mustaschkampen – medlemmarna laddar upp egna bilder (november) */}
+          {campaign && (
+          <Link href="/mustaschkampen">
+            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] transition-all duration-300 cursor-pointer" style={{ borderColor: campaign.open ? `${campaign.accent}66` : undefined }}>
+              <div className="p-5 sm:p-6 flex items-center gap-4">
+                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center">
+                  {campaign.logo ? <img src={campaign.logo} alt="" className="max-w-full max-h-full" /> : <Sparkles size={24} style={{ color: campaign.accent ?? undefined }} />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">{campaign.name}</h2>
+                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">{campaign.open ? "Ladda upp en bild på din mustasch" : "Stängd för andra – öppen i november"}</p>
+                </div>
+                <ChevronRight size={20} className="text-white/20 transition-colors flex-shrink-0" />
+              </div>
+            </div>
+          </Link>
+          )}
+
+          {/* Omröstningar – syns när något är öppet (admin ser alltid rutan för att kunna skapa) */}
+          {(openPolls.length > 0 || isAdmin) && (
+          <Link href="/omrostningar">
+            <div className={`group relative overflow-hidden rounded-2xl border transition-all duration-300 cursor-pointer ${openPolls.length ? "bg-gradient-to-br from-[#2a2208] to-[#121008] border-amber-400/45 hover:border-amber-300" : "bg-gradient-to-br from-[#1a1a1a] to-[#111] border-[#2a2a2a] hover:border-amber-400/50"}`}>
+              <div className="p-5 sm:p-6 flex items-center gap-4">
+                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center">
+                  <ListChecks size={24} className="text-amber-300" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
+                    Omröstningar
+                    {openPolls.length > 0 && <span className="text-[11px] font-bold bg-amber-400 text-black rounded-full px-2 py-0.5">{openPolls.length}</span>}
+                  </h2>
+                  <p className="text-white/40 text-xs sm:text-sm mt-0.5 truncate">{openPolls.length ? openPolls.map((p) => p.title).join(" · ") : "Inget öppet just nu – skapa en ny"}</p>
+                </div>
+                <ChevronRight size={20} className="text-white/20 group-hover:text-amber-300 transition-colors flex-shrink-0" />
+              </div>
+            </div>
+          </Link>
+          )}
+
+          {/* Inställningar */}
+          {isAdmin && (
+          <Link href="/installningar">
+            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] hover:border-slate-400/60 transition-all duration-300 cursor-pointer">
+              <div className="p-5 sm:p-6 flex items-center gap-4">
+                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-400/10 border border-slate-400/20 flex items-center justify-center">
+                  <SettingsIcon size={24} className="text-slate-300" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">Inställningar</h2>
+                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">PIR, sponsorer, perioder, laget.se och om appen</p>
+                </div>
+                <ChevronRight size={20} className="text-white/20 group-hover:text-slate-300 transition-colors flex-shrink-0" />
+              </div>
+            </div>
+          </Link>
+          )}
+
           {/* Föreningens webbplats – sist, för alla */}
           {club().siteUrl && (
           <a href={club().siteUrl} target="_blank" rel="noopener" className="block">
@@ -490,6 +490,7 @@ export default function Hub() {
             </div>
           </a>
           )}
+
         </div>
 
         <AccessPanel />

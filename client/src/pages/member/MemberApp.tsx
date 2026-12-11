@@ -7,6 +7,7 @@
  * /mina/meddelanden  – meddelanden från styrelsen
  * /mina/installningar – mejlinställningar, enheter, logga ut
  */
+import { club } from "@shared/club";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useRoute, useSearch } from "wouter";
 import { toast } from "sonner";
@@ -263,6 +264,13 @@ function Mine() {
     <Shell title="Mina sidor" back="/" tab="aktiviteter">
       <div className="space-y-4">
         <p className="text-white/60 text-sm">Hej {me.data.name?.split(" ")[0] ?? ""}!</p>
+        {list.data?.source === "laget" && (
+          <p className="rounded-xl border border-sky-400/30 bg-sky-500/10 p-3 text-sm text-sky-100">
+            Aktiviteterna i appen är under utveckling. Använd{" "}
+            <a href={`https://www.laget.se/${club().laget.slug}`} target="_blank" rel="noopener" className="underline font-semibold">laget.se</a>{" "}
+            för anmälningar under tiden.
+          </p>
+        )}
         <FeesCard />
         <PushCard compact />
         {list.data && !list.data.linked && (

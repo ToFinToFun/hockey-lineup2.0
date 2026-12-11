@@ -109,8 +109,11 @@ export const memberRouter = router({
 
   activities: memberProcedure.query(async ({ ctx }) => {
     const p = await playerForMember(ctx.member.memberId);
-    if (!p) return { linked: false as const, items: [] };
-    return { linked: true as const, items: await memberActivities(p.id) };
+    // Anmälningarna sköts på laget.se tills appens aktiviteter slås på (Aktiviteter → Källa)
+    const { getAttendanceSource } = await import("../activities");
+    const source = await getAttendanceSource();
+    if (!p) return { linked: false as const, items: [], source };
+    return { linked: true as const, items: await memberActivities(p.id), source };
   }),
 
   activity: memberProcedure.input(z.object({ id: z.number().int() })).query(async ({ ctx, input }) => {
