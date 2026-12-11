@@ -23,7 +23,7 @@ type Row = {
   isMember: boolean; active: boolean; lagetName: string | null; externalId: string | null;
   notes: string | null;
 };
-type Filter = "active" | "inactive" | "nonmember" | "all";
+type Filter = "all" | "member" | "nonmember" | "inactive";
 
 const POSITIONS = ["MV", "B", "C", "F", "IB"] as const;
 type PositionOrNone = (typeof POSITIONS)[number] | "";
@@ -148,9 +148,9 @@ export default function PlayersApp() {
   const { isAdmin } = useAuth();
   const utils = trpc.useUtils();
   const list = trpc.players.list.useQuery();
-  const [filter, setFilter] = useState<Filter>("active");
+  const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
-  type SortKey = "name" | "number" | "position" | "team" | "member";
+  type SortKey = "name" | "number" | "position" | "team";
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
   const toggleSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: (s.dir * -1) as 1 | -1 } : { key, dir: 1 }));
   const [editing, setEditing] = useState<Row | "new" | null>(null);
@@ -166,7 +166,8 @@ export default function PlayersApp() {
   const visible = useMemo(() => {
     const s = q.trim().toLowerCase();
     return rows
-      .filter((r) => filter === "all" || (filter === "active" ? r.active : filter === "inactive" ? !r.active : !r.isMember))
+      // Medlem / Ej medlem gäller spelarna i truppen; inaktiva har ett eget val
+      .filter((r) => filter === "all" || (filter === "inactive" ? !r.active : r.active && (filter === "member" ? r.isMember : !r.isMember)))
       .filter((r) => !s || r.name.toLowerCase().includes(s) || r.number === s)
       .sort((a, b) => {
         const byName = a.name.localeCompare(b.name, "sv");
@@ -177,7 +178,6 @@ export default function PlayersApp() {
         if (sort.key === "number") d = num(a.number) - num(b.number);
         else if (sort.key === "position") d = posRank(a.position) - posRank(b.position);
         else if (sort.key === "team") d = teamRank(a.teamColor) - teamRank(b.teamColor);
-        else if (sort.key === "member") d = Number(a.isMember) - Number(b.isMember);
         else d = byName;
         // Tomma värden alltid sist, lika värden i namnordning
         return (d * sort.dir) || byName;
@@ -200,10 +200,10 @@ export default function PlayersApp() {
   };
 
   const counts = {
-    active: rows.filter((r) => r.active).length,
-    inactive: rows.filter((r) => !r.active).length,
-    nonmember: rows.filter((r) => !r.isMember).length,
     all: rows.length,
+    member: rows.filter((r) => r.active && r.isMember).length,
+    nonmember: rows.filter((r) => r.active && !r.isMember).length,
+    inactive: rows.filter((r) => !r.active).length,
   };
 
   return (
@@ -218,10 +218,10 @@ export default function PlayersApp() {
 
       <main className="max-w-3xl mx-auto p-4 space-y-4">
         <div className="flex flex-wrap items-center gap-2">
-          {(["active", "inactive", "nonmember", "all"] as Filter[]).map((f) => (
+          {(["all", "member", "nonmember", "inactive"] as Filter[]).map((f) => (
             <button key={f} onClick={() => setFilter(f)}
               className={`text-xs px-3 py-1.5 rounded-full border ${filter === f ? "bg-[#0a7ea4] border-[#0a7ea4] text-white" : "border-white/10 text-white/60"}`}>
-              {{ active: "I truppen", inactive: "Inaktiva", nonmember: "Ej medlemmar", all: "Alla" }[f]} ({counts[f]})
+              {{ all: "Alla", member: "Medlem", nonmember: "Ej medlem", inactive: "Inaktiv" }[f]} ({counts[f]})
             </button>
           ))}
           <div className="flex-1 min-w-[140px] flex items-center gap-2 bg-white/5 border border-white/10 rounded-lg px-2">
@@ -233,7 +233,7 @@ export default function PlayersApp() {
 
         <div className="flex items-center gap-1.5 text-[11px]">
           <span className="text-white/40 mr-1">Sortera:</span>
-          {([["name", "Namn"], ["number", "Nr"], ["position", "Position"], ["team", "Lag"], ["member", "Medlem"]] as const).map(([k, l]) => (
+          {([["name", "Namn"], ["number", "Nr"], ["position", "Position"], ["team", "Lag"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => toggleSort(k)}
               className={`px-2.5 py-1 rounded-full border ${sort.key === k ? "bg-white/10 border-white/25 text-white" : "border-white/10 text-white/50 hover:text-white/80"}`}>
               {l}{sort.key === k ? (sort.dir === 1 ? " ↑" : " ↓") : ""}
@@ -263,10 +263,6 @@ export default function PlayersApp() {
                 <span className="shrink-0 w-14 text-center text-[11px] font-semibold rounded py-0.5"
                   style={r.teamColor === "green" ? { backgroundColor: "#10b98126", color: "#34d399" } : r.teamColor === "white" ? { backgroundColor: "#ffffff1f", color: "#ffffff" } : { backgroundColor: `${WAIVERS.color}1f`, color: WAIVERS.color }}>
                   {teamLabel(r.teamColor) || WAIVERS.name}
-                </span>
-                <span className={`shrink-0 w-5 text-center text-sm font-bold ${r.isMember ? "text-emerald-400" : "text-red-400"}`}
-                  title={r.isMember ? "Medlem" : "Ej medlem"} aria-label={r.isMember ? "Medlem" : "Ej medlem"}>
-                  {r.isMember ? "✓" : "✗"}
                 </span>
               </button>
             ))}
