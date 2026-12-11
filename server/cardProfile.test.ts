@@ -36,7 +36,9 @@ describe.skipIf(!hasDb)("profilkort som följer statistiken", () => {
   it("klubbens bild har alltid spelarens riktiga namn och nummer, och alla får ett kort", async () => {
     const { clubCardSettings } = await import("../shared/cardRender");
     const s = clubCardSettings({ name: "Riktigt Namn", number: "12", position: "C", teamColor: "green", captainRole: "A" }, { skin: "guld", name: "Kungen", number: "99", subtitle: "Bäst", captain: "C" } as never);
-    expect([s.skin, s.name, s.number, s.captain, s.subtitle]).toEqual(["guld", "Riktigt Namn", "12", "A", undefined]);
+    expect([s.skin, s.name, s.number, s.captain, s.subtitle, s.logo]).toEqual(["retro-gron", "Riktigt Namn", "12", "A", undefined, "auto"]);
+    expect(clubCardSettings({ name: "Vit", teamColor: "white" }, { skin: "gron" } as never).skin).toBe("vit"); // modern design, lagets färg
+    expect(clubCardSettings({ name: "Utan Lag" }, { skin: "retro-guld" } as never).skin).toBe("retro-svart");
     expect(clubCardSettings({ name: "Utan Kort" }, null).blankPhoto).toBe(true);
     const existing = new Set((await listPlayers()).map((p) => p.id));
     if (!existing.has("lp2")) await createPlayer({ id: "lp2", name: "Utan Sparat Kort" });

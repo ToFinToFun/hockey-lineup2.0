@@ -946,9 +946,10 @@ export function defaultCardFor(p: { name?: string; number?: string | null; posit
 
 /**
  * Kortet som klubben visar (Media, utmärkelser, profilbilden, Lineup m.m.):
- * namn, nummer, position och C/A kommer alltid från spelaren, aldrig från det
- * sparade kortet. Från det sparade kortet följer bara foto, stil och
- * bildval med (undertexten blir klubbens namn). Utan sparat kort: standardkortet utan foto.
+ * namn, nummer, position, C/A, lagets färg och märke kommer alltid från
+ * spelaren, aldrig från det sparade kortet. Från det sparade kortet följer
+ * fotot, bildvalen och designen (retro/modern) med; undertexten blir klubbens
+ * namn. Utan sparat kort: standardkortet utan foto.
  */
 export function clubCardSettings(
   p: Parameters<typeof defaultCardFor>[0],
@@ -956,5 +957,12 @@ export function clubCardSettings(
 ): CardSettings {
   const base = defaultCardFor(p);
   if (!saved) return { ...base, blankPhoto: true };
-  return { ...DEFAULT_SETTINGS, ...saved, name: base.name, number: base.number, position: base.position, captain: base.captain, subtitle: undefined };
+  const modern = skinById(saved.skin ?? "")?.layout === "modern";
+  const t = p?.teamColor;
+  const skin = modern ? (t === "white" ? "vit" : t === "green" ? "gron" : "svart") : base.skin;
+  return {
+    ...DEFAULT_SETTINGS, ...saved,
+    name: base.name, number: base.number, position: base.position, captain: base.captain,
+    subtitle: undefined, skin, logo: "auto", showLogo: undefined,
+  };
 }

@@ -4,7 +4,8 @@
  * Links to Score Tracker (/score) and Lineup (/lineup)
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { renderSavedCard } from "@/lib/savedCardImage";
 import { teamName, teamSingular, teamGenitive, defaultTeamNames } from "@shared/teams";
 import { teamLogo, club, clubHeading } from "@shared/club";
 import { Link } from "wouter";
@@ -19,10 +20,24 @@ import { BarChart3, Users, ChevronRight, Trophy, ClipboardList, Timer, TrendingU
 // everything in client/public from the site root.
 const BG_URL = "/images/background.jpg";
 
-/** Medlemmens hockeykort som ikon för Mina sidor; utan bild visas den vanliga ikonen. */
+/**
+ * Medlemmens hockeykort som ikon för Mina sidor. Bara medlemmen ser den, så det
+ * egna kortet visas precis som det sparades (eget namn, egen färg). Utan eget
+ * kort: klubbens bild (standardkortet); utan bild: den vanliga ikonen.
+ */
 function MemberCardIcon({ playerId }: { playerId: string | null }) {
   const [failed, setFailed] = useState(false);
-  if (!playerId || failed) {
+  const mine = trpc.cards.mine.useQuery(undefined, { enabled: !!playerId, staleTime: 60_000, retry: false });
+  const card = mine.data?.card ?? null;
+  const [own, setOwn] = useState<string | null>(null);
+  useEffect(() => {
+    if (!card) { setOwn(null); return; }
+    let cancelled = false;
+    renderSavedCard(card, { scale: 0.2 }).then((c) => { if (!cancelled) setOwn(c.toDataURL("image/png")); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [card?.playerId, card ? new Date(card.updatedAt).getTime() : 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (own) return <img src={own} alt="" className="flex-shrink-0 h-14 sm:h-16 w-auto rounded-[4px] shadow-md" />;
+  if (!playerId || failed || mine.isLoading || card) {
     return (
       <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-emerald-400/10 border border-emerald-400/20 flex items-center justify-center">
         <UserRound size={24} className="text-emerald-300" />

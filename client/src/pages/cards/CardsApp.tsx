@@ -28,7 +28,7 @@ const POSITIONS = ["", "G", "D", "C", "LW", "RW", "F"];
 /** Spelarregistrets positioner → kortets */
 
 /** Instruktionen till medlemmen – ska vara sann: se clubCardSettings i shared/cardRender.ts */
-export const OWN_CARD_TEXT = "Skapa ditt eget hockeykort som du vill och spara det. I appen och i klubbens inlägg används alltid ditt riktiga namn, nummer och statistik – bara bilden och stilen följer med.";
+export const OWN_CARD_TEXT = "Skapa ditt eget hockeykort som du vill och spara det. I appen och i klubbens inlägg visas kortet alltid i ditt lags färger med ditt riktiga namn, nummer och statistik – bara bilden och designen följer med.";
 
 async function loadImg(src: string): Promise<HTMLImageElement> {
   return new Promise((res, rej) => {
@@ -284,7 +284,7 @@ export default function CardsApp({ own = false }: { own?: boolean }) {
       setNewSource(null);
       setNewMask(undefined);
       toast.success(own ? "Ditt kort är sparat" : "Kortet är sparat – det är nu spelarens bild", {
-        description: own ? "Bilden och stilen används i appen och i klubbens inlägg, med ditt riktiga namn, nummer och statistik." : "Används överallt och uppdateras automatiskt efter varje godkänd match.",
+        description: own ? "I appen och i klubbens inlägg visas det i ditt lags färger med ditt riktiga namn, nummer och statistik." : "Används överallt och uppdateras automatiskt efter varje godkänd match.",
       });
     } catch (e) {
       toast.error("Kunde inte spara", { description: (e as Error).message });
@@ -380,7 +380,7 @@ export default function CardsApp({ own = false }: { own?: boolean }) {
               </li>
             ))}
           </ul>
-          <p className="text-[10px] text-white/35">Hockeykortet är spelarens bild överallt. "Kort" = eget kort med foto (uppdateras automatiskt efter varje godkänd match); övriga har standardkortet i lagets färg. Namn, nummer, position och C/A hämtas alltid från spelaren – från kortet följer bara foto och stil med.</p>
+          <p className="text-[10px] text-white/35">Hockeykortet är spelarens bild överallt. "Kort" = eget kort med foto (uppdateras automatiskt efter varje godkänd match); övriga har standardkortet i lagets färg. Namn, nummer, position, C/A och lagets färg hämtas alltid från spelaren – från kortet följer bara fotot och designen (retro/modern) med.</p>
         </section>
         )}
 
