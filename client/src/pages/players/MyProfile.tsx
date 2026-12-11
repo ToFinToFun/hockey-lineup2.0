@@ -14,7 +14,7 @@ export default function MyProfile() {
     <div className="min-h-[100dvh] bg-[#0a0a0a] text-white">
       <header className="sticky top-0 z-20 bg-[#0a0a0a]/95 backdrop-blur border-b border-white/5 px-4 py-3 flex items-center gap-3">
         <Link href="/" className="text-white/60 hover:text-white"><ArrowLeft size={20} /></Link>
-        <h1 className="text-lg font-bold flex-1" style={{ fontFamily: "'Oswald', sans-serif" }}><Link href="/">Min profil</Link></h1>
+        <h1 className="text-lg font-bold flex-1" style={{ fontFamily: "'Oswald', sans-serif" }}><Link href="/">Spelare</Link></h1>
       </header>
       <main className="max-w-3xl mx-auto p-4">
         {mine.isLoading ? (
