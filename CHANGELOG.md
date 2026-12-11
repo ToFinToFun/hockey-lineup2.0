@@ -7,6 +7,14 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.30.0 – 2026-12-11
+
+- **Eget hockeykort för medlemmar:** inloggade medlemmar får rutan Hockeykort och kan skapa och spara sitt eget kort (bara sitt eget).
+- **Klubbens kort är alltid korrekta:** i appen, Media, utmärkelser och stjärnkort hämtas namn, nummer, position, C/A, lagets färg och märke alltid från spelaren. Från det egna kortet följer bara fotot och designen (retro/modern) med.
+- **Kortet är allas bild:** valet "profilbild" är borta. Alla spelare har kortet som bild; de utan eget kort får standardkortet i lagets färg.
+- **Mina sidor:** ikonen är medlemmens eget kort, och en ruta visar att aktiviteterna är under utveckling (laget.se under tiden).
+- **Startsidan** har en ny, gemensam ordning.
+
 ## 3.29.0 – 2026-12-11
 
 - **Födelsedagar:** 🎂 vid namnet i Lineup och i laguppställningen på Live när träningen eller matchen är på spelarens födelsedag. Dag och månad kommer från medlemsregistret (aldrig personnummer eller år); den som inte vill kan väljas bort i registret.
