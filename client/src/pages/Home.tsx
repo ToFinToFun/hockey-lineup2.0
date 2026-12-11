@@ -9,6 +9,7 @@ import { buildMatchEditDoc, removedScorers, slotsToSave } from "@/lib/matchEditD
 // - Ångra-funktion (Ctrl+Z + knapp i header)
 // - In-app bekräftelsedialog för Rensa
 import { MemberMarkingProvider } from "@/lib/memberMarking";
+import { BirthdayContext, useBirthdayIds } from "@/lib/birthdays";
 import { teamName, teamSingular, teamGenitive, defaultTeamNames } from "@shared/teams";
 import { teamLogo, club, clubHeading } from "@shared/club";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
@@ -263,6 +264,8 @@ function LineupBoard({ matchEditId }: { matchEditId: number | null }) {
   const [eventInfo, setEventInfo] = useState<{ title: string; date: string; time?: string; location?: string } | null>(null);
   const eventDateRef = useRef("");
   eventDateRef.current = eventInfo?.date ?? "";
+  // 🎂 vid namnet för dem som fyller år på träningsdagen
+  const birthdayIds = useBirthdayIds(eventInfo?.date);
 
   // Tidstämpel för senaste synk
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(null);
@@ -1820,6 +1823,7 @@ function LineupBoard({ matchEditId }: { matchEditId: number | null }) {
   };
 
   return (
+    <BirthdayContext.Provider value={birthdayIds}>
     <MemberMarkingProvider value={true}>
     <PirSettingsProvider settings={displayPirSettings}>
     <div className={`overflow-x-hidden max-w-[100vw] ${isLineupDark ? '' : 'lineup-light'}`}>
@@ -2728,5 +2732,6 @@ function LineupBoard({ matchEditId }: { matchEditId: number | null }) {
     </div>
     </PirSettingsProvider>
     </MemberMarkingProvider>
+    </BirthdayContext.Provider>
   );
 }

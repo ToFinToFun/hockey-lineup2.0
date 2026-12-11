@@ -22,6 +22,7 @@ import { PlayerPhoto } from "./PlayerPhoto";
 import { CardThumb } from "./CardThumb";
 import { useForwardColor } from "@/hooks/useForwardColor";
 import { usePirSettings } from "@/hooks/usePirEnabled";
+import { Cake, useHasBirthday } from "@/lib/birthdays";
 
 
 interface PlayerCardProps {
@@ -93,6 +94,7 @@ export function DraggablePlayerCard({
   })();
 
   const pirSettings = usePirSettings();
+  const birthday = useHasBirthday(player.id);
   const pirEnabled = pirSettings.enabled;
 
 
@@ -234,6 +236,7 @@ export function DraggablePlayerCard({
               <span className="block truncate">
                 {first}
                 {player.number ? <span className="text-white/40 font-normal ml-1">#{player.number}</span> : null}
+                {birthday && <Cake className="ml-1" />}
               </span>
               {last && <span className="block truncate">{last}</span>}
             </span>
@@ -242,6 +245,7 @@ export function DraggablePlayerCard({
           <span className={`flex-1 min-w-0 ${nameTone} leading-tight text-[13px] font-medium truncate`} title={`${player.name}${player.isMember === false ? " – inte medlem" : ""}`}>
             {player.name}
             {player.number ? <span className="text-white/40 font-normal ml-1">#{player.number}</span> : null}
+            {birthday && <Cake className="ml-1" />}
           </span>
         )}
 

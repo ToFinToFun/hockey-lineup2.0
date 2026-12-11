@@ -1015,6 +1015,13 @@ export const appRouter = router({
    * Live (server/liveMatch.ts): en inloggad Score Tracker sänder, alla följer på /live.
    * Läktaren: hjärtan och kommentarer (Inställningar → Live).
    */
+  /** Vilka som fyller år en viss dag (🎂 i Lineup och Live). Bara datum nära i tiden. */
+  birthdays: router({
+    on: publicProcedure
+      .input(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
+      .query(async ({ input }) => (await import("./birthdays")).birthdayIdsOn(input.date)),
+  }),
+
   live: router({
     state: liveProcedure.query(async ({ ctx }) => {
       const ip = String(ctx.req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() || ctx.req.ip || "";

@@ -178,6 +178,14 @@ export function startIntegrationServer(appVersion: string): void {
     res.json({ ok: true });
   }));
 
+  // Födelsedagar (MM-DD) för 🎂 i Lineup och Live – hela listan ersätts varje gång
+  app.post("/internal/v1/players/birthdays", wrap(async (req, res) => {
+    const b = z.object({ birthdays: z.record(z.string().max(64), z.string().regex(/^\d{2}-\d{2}$/)) }).parse(req.body);
+    const { saveBirthdays } = await import("./birthdays");
+    await saveBirthdays(b.birthdays);
+    res.json({ ok: true, count: Object.keys(b.birthdays).length });
+  }));
+
   app.post("/internal/v1/players/membership", wrap(async (req, res) => {
     const b = z.object({ managed: z.boolean(), members: z.record(z.string().max(64), z.boolean()) }).parse(req.body);
     res.json(await applyMembership(b.managed, b.members));

@@ -13,6 +13,7 @@ import { matchSides, type OpponentInfo, type SideInfo } from "@/lib/matchSides";
 import type { MatchSetup } from "@shared/matchSetup";
 import { isTeamAWhite } from "@shared/teams";
 import { club } from "@shared/club";
+import { Cake, useBirthdayIds } from "@/lib/birthdays";
 
 type Side = "white" | "green";
 interface P { id: string; name: string; number?: string; position?: string }
@@ -83,6 +84,8 @@ export default function LivePage() {
     for (const k of ["white", "green"] as Side[]) out[k].sort((a, b) => (POS_ORDER[a.pos] ?? 3) - (POS_ORDER[b.pos] ?? 3) || Number(a.number || 999) - Number(b.number || 999));
     return out;
   }, [lu.lineup, lu.setup, lu.opponent, aWhite, sides.external]);
+  // 🎂 vid namnet för dem som fyller år på matchdagen
+  const birthdayIds = useBirthdayIds(d?.event?.date);
   const lineupVisible = lu.view?.mode === "published" || lu.view?.mode === "live" || lu.view?.mode === "staff";
 
   // ─── Tider ───
@@ -330,6 +333,7 @@ export default function LivePage() {
                       <div key={p.id} className="flex items-center gap-1.5 text-xs">
                         <span className="w-[26px] shrink-0 text-center text-[10px] font-bold rounded py-0.5" style={{ background: POS_COLOR[p.pos] ?? "#34d399", color: "#07100b" }}>{posLabel(p.pos)}</span>
                         <span className="truncate">{p.name}</span>
+                        {birthdayIds.has(p.id) && <Cake />}
                         {p.number && <span className="ml-auto text-[11px] text-[#7d8e83]">#{p.number}</span>}
                       </div>
                     ))}
