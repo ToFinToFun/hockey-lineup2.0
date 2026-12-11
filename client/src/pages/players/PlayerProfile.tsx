@@ -1,4 +1,5 @@
 import { Abbr } from "@/components/Abbr";
+import { PERIOD_OPTIONS, periodRange, type PeriodPreset } from "@/lib/periods";
 import { STAT, resultLabel, wlt, type StatKey } from "@shared/statAbbr";
 import { posLabel } from "@shared/positions";
 /**
@@ -75,11 +76,15 @@ function bestWorst(list: Mate[], min: number, n: number) {
   return { best, worst, enough: enough.length };
 }
 
-export function PlayerProfileView({ player, all }: { player: Basic; all: Basic[] }) {
+export function PlayerProfileView({ player, all, period: initialPeriod = "season" }: { player: Basic; all: Basic[]; period?: PeriodPreset }) {
   // Matcher mot andra lag (beta): av som standard
   const features = useFeatures();
   const [includeExternal, setIncludeExternal] = useState(false);
-  const ext = features.opponents && includeExternal ? { includeExternal: true } : {};
+  // Period som i Statistik (Säsong, Slutspel, Försäsong, Månad, Vecka, Totalt) – gäller profilen och jämförelsen
+  const [period, setPeriod] = useState<PeriodPreset>(initialPeriod);
+  const periods = trpc.score.config.getPeriods.useQuery(undefined, { staleTime: 10 * 60_000 });
+  const range = periodRange(period, periods.data);
+  const ext = { ...(features.opponents && includeExternal ? { includeExternal: true } : {}), ...range };
   const profile = trpc.players.profile.useQuery({ id: player.id, ...ext });
   const iceQ = trpc.scoreStats.iceTime.useQuery({ ...ext }, { staleTime: 60_000 });
   const ice = iceQ.data?.find((r) => r.id === player.id);
@@ -90,7 +95,17 @@ export function PlayerProfileView({ player, all }: { player: Basic; all: Basic[]
   const comparePir = trpc.pir.player.useQuery({ id: compareId }, { enabled: !!compareId });
   const others = useMemo(() => all.filter((p) => p.id !== player.id).sort((a, b) => a.name.localeCompare(b.name, "sv")), [all, player.id]);
 
-  if (profile.isLoading) return <div className="flex justify-center py-8"><Loader2 className="animate-spin text-white/40" /></div>;
+  const periodPicker = (
+    <div className="flex flex-wrap gap-1">
+      {PERIOD_OPTIONS.map((o) => (
+        <button key={o.key} onClick={() => setPeriod(o.key)}
+          className={`px-2.5 py-1 rounded-md text-[10px] font-medium border ${period === o.key ? "bg-[#0a7ea4] border-[#0a7ea4] text-white" : "bg-white/5 text-white/45 border-white/10"}`}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+  if (profile.isLoading) return <div className="space-y-3">{periodPicker}<div className="flex justify-center py-8"><Loader2 className="animate-spin text-white/40" /></div></div>;
   if (profile.error || !profile.data) return <p className="text-xs text-red-300">Profilen kunde inte hämtas: {profile.error?.message}</p>;
   const p = profile.data;
   const t = p.totals;
@@ -103,6 +118,7 @@ export function PlayerProfileView({ player, all }: { player: Basic; all: Basic[]
 
   return (
     <div className="space-y-3">
+      {periodPicker}
       {features.opponents && (
         <button onClick={() => setIncludeExternal((v) => !v)} title="Ta med matcher mot andra lag i siffrorna (PIR räknar bara internmatcher)"
           className={`px-2.5 py-1 rounded-md text-[10px] font-medium border ${includeExternal ? "bg-sky-500/20 text-sky-200 border-sky-400/40" : "bg-white/5 text-white/45 border-white/10"}`}>
@@ -125,7 +141,7 @@ export function PlayerProfileView({ player, all }: { player: Basic; all: Basic[]
               {p.records.currentStreak && <p className="text-[10px] text-white/40">Just nu: {streakText(p.records.currentStreak)}</p>}
             </div>
           ) : (
-            <p className="text-[11px] text-white/30 mt-2 italic">Inga godkända matcher än</p>
+            <p className="text-[11px] text-white/30 mt-2 italic">{period === "all" ? "Inga godkända matcher än" : "Inga godkända matcher i perioden"}</p>
           )}
         </div>
       </div>

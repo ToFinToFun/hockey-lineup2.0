@@ -108,7 +108,8 @@ export const scoreRouter = router({
      * Perioderna: månad-dag som återkommer varje år (recurring) och de konkreta
      * datumen för det pågående hockeyåret (som statistiken filtrerar på).
      */
-    getPeriods: moduleProcedure("media", "cards", "stats", "players", "matches", "report").query(() => getCurrentPeriods()),
+    // Periodernas datum (inte hemliga) – även inloggade medlemmar behöver dem för sin profil
+    getPeriods: publicProcedure.query(() => getCurrentPeriods()),
     updatePeriods: adminProcedure
       .input(
         z.object({

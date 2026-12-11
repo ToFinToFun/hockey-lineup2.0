@@ -157,13 +157,15 @@ export const playersRouter = router({
 
   /** Profil: matchlogg, form, rekord och kemi (kedjekamrater, lagkamrater, motståndare). */
   profile: publicProcedure
-    .input(z.object({ id: z.string().min(1).max(64), includeExternal: z.boolean().optional() }))
+    .input(z.object({ id: z.string().min(1).max(64), includeExternal: z.boolean().optional(), from: z.string().max(10).optional(), to: z.string().max(10).optional() }))
     .query(async ({ ctx, input }) => {
       // Inloggad medlem: bara sin egen profil (Min profil)
       await assertOwnOrModule(ctx, input.id, ["players", "stats", "cards"]);
       const players = await listPlayers();
       const names = new Map(players.map((p) => [p.id, p.name] as [string, string]));
-      return playerProfile(await getAllMatchResults({ includeExternal: input.includeExternal }), input.id, names);
+      // Perioden (Säsong, Slutspel … som i Statistik); utan from/to = totalt
+      const { filterMatchesByDate } = await import("../matchDateFilter");
+      return playerProfile(filterMatchesByDate(await getAllMatchResults({ includeExternal: input.includeExternal }), input.from, input.to), input.id, names);
     }),
 
   /** Antal matcher per spelare för en säsong (standard: innevarande). */

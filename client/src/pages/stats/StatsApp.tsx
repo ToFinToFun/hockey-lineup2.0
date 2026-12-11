@@ -22,32 +22,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { buildStatsExport } from "@/lib/statsExport";
 
-// ─── Period helpers ─────────────────────────────────────────────────────────
-type PeriodPreset = "preseason" | "season" | "playoff" | "year" | "month" | "week" | "all";
-
-function getCalendarWeekRange(): { from: string; to: string } {
-  const now = new Date();
-  const day = now.getDay();
-  const mondayOffset = day === 0 ? -6 : 1 - day;
-  const monday = new Date(now);
-  monday.setDate(now.getDate() + mondayOffset);
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-  return { from: monday.toISOString().split("T")[0]!, to: sunday.toISOString().split("T")[0]! };
-}
-
-function getCalendarMonthRange(): { from: string; to: string } {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const lastDay = new Date(y, now.getMonth() + 1, 0).getDate();
-  return { from: `${y}-${m}-01`, to: `${y}-${m}-${lastDay}` };
-}
-
-function getCalendarYearRange(): { from: string; to: string } {
-  const y = new Date().getFullYear();
-  return { from: `${y}-01-01`, to: `${y}-12-31` };
-}
+import { PERIOD_OPTIONS, periodRange, type PeriodPreset } from "@/lib/periods";
 
 function isoWeek(d: Date): number {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -55,14 +30,6 @@ function isoWeek(d: Date): number {
   return Math.ceil(((t.getTime() - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
 }
 
-const PERIOD_OPTIONS: { key: PeriodPreset; label: string }[] = [
-  { key: "season", label: "Säsong" },
-  { key: "playoff", label: "Slutspel" },
-  { key: "preseason", label: "Försäsong" },
-  { key: "month", label: "Månad" },
-  { key: "week", label: "Vecka" },
-  { key: "all", label: "Totalt" },
-];
 
 // Tre flikar: Översikt, Spelare och Lag. PIR-modellen och perioderna finns under
 // Inställningar på startsidan. Spelarprofilen öppnas från alla listor.
@@ -116,16 +83,7 @@ export default function StatsApp() {
   // Period config from DB
   const { data: periodConfig } = trpc.score.config.getPeriods.useQuery();
 
-  const dateFilter = useMemo((): { from?: string; to?: string } => {
-    if (periodPreset === "all") return {};
-    if (periodPreset === "preseason" && periodConfig) return { from: periodConfig.preseasonFrom, to: periodConfig.preseasonTo };
-    if (periodPreset === "season" && periodConfig) return { from: periodConfig.seasonFrom, to: periodConfig.seasonTo };
-    if (periodPreset === "playoff" && periodConfig) return { from: periodConfig.playoffFrom, to: periodConfig.playoffTo };
-    if (periodPreset === "year") return getCalendarYearRange();
-    if (periodPreset === "month") return getCalendarMonthRange();
-    if (periodPreset === "week") return getCalendarWeekRange();
-    return {};
-  }, [periodPreset, periodConfig]);
+  const dateFilter = useMemo(() => periodRange(periodPreset, periodConfig), [periodPreset, periodConfig]);
 
   // Perioden som text i delningsbilderna, t.ex. "Säsong 26/27" eller "Vecka 44"
   const periodText = useMemo(() => {
@@ -357,7 +315,7 @@ export default function StatsApp() {
               <button onClick={() => setSelectedPlayer(null)} aria-label="Stäng" className="text-white/50 hover:text-white"><X size={18} /></button>
             </div>
             {profilePlayer ? (
-              <PlayerProfileView player={profilePlayer} all={registry ?? []} />
+              <PlayerProfileView player={profilePlayer} all={registry ?? []} period={periodPreset} />
             ) : (
               <p className="text-sm text-white/50 py-6 text-center">
                 {registry ? `"${selectedPlayer}" finns inte i spelarregistret (gästspelare eller gammalt namn).` : "Laddar …"}
