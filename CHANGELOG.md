@@ -7,6 +7,12 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.30.1 – 2026-12-11
+
+- **Startsidan:** Statistik och Spelare före Aktiviteter; Aktiviteter före Hockeykort.
+- **Notiser och kalender** säger "enhet" i stället för "telefon".
+- **Spelare:** märkningen visar medlem / ej medlem.
+
 ## 3.30.0 – 2026-12-11
 
 - **Eget hockeykort för medlemmar:** inloggade medlemmar får rutan Hockeykort och kan skapa och spara sitt eget kort (bara sitt eget).
