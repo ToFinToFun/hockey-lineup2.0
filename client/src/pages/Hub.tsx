@@ -161,24 +161,6 @@ export default function Hub() {
           </Link>
           )}
 
-          {/* Aktiviteter */}
-          {hasModule("activities") && (
-          <Link href="/aktiviteter">
-            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] hover:border-emerald-400/60 transition-all duration-300 cursor-pointer">
-              <div className="p-5 sm:p-6 flex items-center gap-4">
-                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-emerald-400/10 border border-emerald-400/20 flex items-center justify-center">
-                  <CalendarDays size={24} className="text-emerald-300" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">Aktiviteter</h2>
-                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">Träningar, matcher och möten – kallelse och anmälan</p>
-                </div>
-                <ChevronRight size={20} className="text-white/20 group-hover:text-emerald-300 transition-colors flex-shrink-0" />
-              </div>
-            </div>
-          </Link>
-          )}
-
           {/* Score Tracker Card */}
           {canScore && (
           <Link href="/score">
@@ -306,40 +288,6 @@ export default function Hub() {
           </Link>
           )}
 
-          {/* Hockey Cards */}
-          {(hasModule("cards") || !!member.data?.playerId) && (
-          <Link href="/cards">
-            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] hover:border-purple-500/60 transition-all duration-300 cursor-pointer">
-              {/* Accent line */}
-              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-purple-500 to-purple-500/30 opacity-0 group-hover:opacity-100 transition-opacity" />
-
-              <div className="p-5 sm:p-6 flex items-center gap-4">
-                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
-                  <Sparkles size={24} className="text-purple-500" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">Hockeykort</h2>
-                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">
-                    {hasModule("cards") ? "Foto + statistik som samlarkort i klubbens stilar" : "Skapa ditt eget kort med foto och statistik"}
-                  </p>
-                  <div className="flex items-center gap-3 mt-2">
-                    <span className="inline-flex items-center gap-1 text-[10px] text-white/30 bg-white/5 px-2 py-0.5 rounded-full">
-                      <Sparkles size={10} /> Holografisk
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[10px] text-white/30 bg-white/5 px-2 py-0.5 rounded-full">
-                      <BarChart3 size={10} /> Statistik
-                    </span>
-                  </div>
-                </div>
-                <ChevronRight
-                  size={20}
-                  className="text-white/20 group-hover:text-purple-500 transition-colors flex-shrink-0"
-                />
-              </div>
-            </div>
-          </Link>
-          )}
-
           {/* Stats Card */}
           {hasModule("stats") && (
           <Link href="/stats">
@@ -386,6 +334,58 @@ export default function Hub() {
                   <p className="text-white/40 text-xs sm:text-sm mt-0.5">Spelarregister: namn, nummer, position, lag och medlemskap</p>
                 </div>
                 <ChevronRight size={20} className="text-white/20 group-hover:text-sky-400 transition-colors flex-shrink-0" />
+              </div>
+            </div>
+          </Link>
+          )}
+
+          {/* Aktiviteter */}
+          {hasModule("activities") && (
+          <Link href="/aktiviteter">
+            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] hover:border-emerald-400/60 transition-all duration-300 cursor-pointer">
+              <div className="p-5 sm:p-6 flex items-center gap-4">
+                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-emerald-400/10 border border-emerald-400/20 flex items-center justify-center">
+                  <CalendarDays size={24} className="text-emerald-300" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">Aktiviteter</h2>
+                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">Träningar, matcher och möten – kallelse och anmälan</p>
+                </div>
+                <ChevronRight size={20} className="text-white/20 group-hover:text-emerald-300 transition-colors flex-shrink-0" />
+              </div>
+            </div>
+          </Link>
+          )}
+
+          {/* Hockey Cards */}
+          {(hasModule("cards") || !!member.data?.playerId) && (
+          <Link href="/cards">
+            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] hover:border-purple-500/60 transition-all duration-300 cursor-pointer">
+              {/* Accent line */}
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-purple-500 to-purple-500/30 opacity-0 group-hover:opacity-100 transition-opacity" />
+
+              <div className="p-5 sm:p-6 flex items-center gap-4">
+                <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
+                  <Sparkles size={24} className="text-purple-500" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">Hockeykort</h2>
+                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">
+                    {hasModule("cards") ? "Foto + statistik som samlarkort i klubbens stilar" : "Skapa ditt eget kort med foto och statistik"}
+                  </p>
+                  <div className="flex items-center gap-3 mt-2">
+                    <span className="inline-flex items-center gap-1 text-[10px] text-white/30 bg-white/5 px-2 py-0.5 rounded-full">
+                      <Sparkles size={10} /> Holografisk
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[10px] text-white/30 bg-white/5 px-2 py-0.5 rounded-full">
+                      <BarChart3 size={10} /> Statistik
+                    </span>
+                  </div>
+                </div>
+                <ChevronRight
+                  size={20}
+                  className="text-white/20 group-hover:text-purple-500 transition-colors flex-shrink-0"
+                />
               </div>
             </div>
           </Link>

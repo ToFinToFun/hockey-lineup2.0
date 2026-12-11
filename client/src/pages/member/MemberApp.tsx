@@ -605,7 +605,7 @@ function FeesCard() {
   );
 }
 
-/** Kalenderprenumeration: aktiviteterna i telefonens kalender, uppdateras av sig själv. */
+/** Kalenderprenumeration: aktiviteterna i kalendern, uppdateras av sig själv. */
 function CalendarCard() {
   const utils = trpc.useUtils();
   const cal = trpc.member.calendar.useQuery();
@@ -624,7 +624,7 @@ function CalendarCard() {
         <CalendarDays size={16} className="text-emerald-300" />
         <h3 className="text-sm font-semibold flex-1">Kalender</h3>
       </div>
-      <p className="text-xs text-white/55">Aktiviteterna i telefonens kalender. Ändringar och inställda tillfällen kommer med av sig själva.</p>
+      <p className="text-xs text-white/55">Aktiviteterna i din kalender. Ändringar och inställda tillfällen kommer med av sig själva.</p>
       <a href={webcal} className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/60 text-emerald-200 font-semibold py-3">
         Lägg till i kalendern
       </a>
@@ -646,7 +646,7 @@ function CalendarCard() {
   );
 }
 
-/** Notiser på den här telefonen. Utan notiser kommer kallelser och meddelanden som mejl. */
+/** Notiser på den här enheten. Utan notiser kommer kallelser och meddelanden som mejl. */
 function PushCard({ compact }: { compact?: boolean }) {
   const push = usePush();
   const test = trpc.member.pushTest.useMutation({ onSuccess: (r) => (r.ok ? toast.success("Testnotis skickad") : toast.error("Kunde inte skicka – försök slå av och på igen")) });
@@ -655,9 +655,9 @@ function PushCard({ compact }: { compact?: boolean }) {
   const text: Record<string, string> = {
     "ios-home": "Lägg appen på hemskärmen först: tryck på Dela och välj Lägg till på hemskärmen. Öppna sedan appen därifrån.",
     unsupported: "Den här webbläsaren kan inte ta emot notiser. Du får mejl i stället.",
-    denied: "Notiser är blockerade för appen i telefonens inställningar. Du får mejl i stället.",
-    off: "Få kallelser, meddelanden och chatt direkt i telefonen. Utan notiser får du mejl.",
-    on: "Notiserna är på för den här telefonen. Chattar kan tystas var för sig.",
+    denied: "Notiser är blockerade för appen i enhetens inställningar. Du får mejl i stället.",
+    off: "Få kallelser, meddelanden och chatt direkt på enheten. Utan notiser får du mejl.",
+    on: "Notiserna är på för den här enheten. Chattar kan tystas var för sig.",
   };
   return (
     <section className="rounded-xl border border-white/10 bg-white/[0.03] p-3 space-y-2">
@@ -678,7 +678,7 @@ function PushCard({ compact }: { compact?: boolean }) {
       )}
       {push.state === "on" && !compact && (
         <button onClick={() => void push.disable()} disabled={push.busy} className="w-full text-xs text-white/50 py-2 rounded-lg border border-white/10">
-          Stäng av på den här telefonen
+          Stäng av på den här enheten
         </button>
       )}
     </section>
