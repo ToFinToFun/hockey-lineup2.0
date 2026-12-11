@@ -13,7 +13,9 @@ import { normalizeGoalType } from "../playerHistory";
  * playerProfile, headToHead, seasonAwards, seasonStats, teamComparison
  */
 
-import { adminProcedure, router, moduleProcedure } from "../_core/trpc";
+import { adminProcedure, router, moduleProcedure, publicProcedure } from "../_core/trpc";
+import { TRPCError } from "@trpc/server";
+import { hasModule } from "../auth";
 import { getAllMatchResults, getExternalMatches } from "../scoreDb";
 import { z } from "zod";
 import { starCounts } from "../starStats";
@@ -206,11 +208,16 @@ export const scoreStatsRouter = router({
     return computeGoalieFun(matches as never, registry);
   }),
 
-  iceTime: moduleProcedure("media", "cards", "stats", "players", "matches", "report").input(dateRangeInput).query(async ({ input }) => {
+  iceTime: publicProcedure.input(dateRangeInput).query(async ({ ctx, input }) => {
+    const full = hasModule(ctx.session, "media", "cards", "stats", "players", "matches", "report");
+    // Inloggad medlem (Min profil): bara den egna raden
+    const own = !full && ctx.member ? (await (await import("../activities")).playerForMember(ctx.member.memberId))?.id : undefined;
+    if (!full && !own) throw new TRPCError({ code: "FORBIDDEN", message: "Du har inte behörighet till det här" });
     const matches = filterMatchesByDate(await getAllMatchResults({ includeExternal: input?.includeExternal }), input?.from, input?.to)
       // Bara en hall (Statistik → Hallar)
       .filter((m) => !input?.venue || (m as { location?: string | null }).location === input.venue);
-    return iceTimeFor(matches);
+    const rows = await iceTimeFor(matches);
+    return full ? rows : rows.filter((r) => r.id === own);
   }),
 
   /**

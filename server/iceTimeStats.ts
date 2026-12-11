@@ -39,8 +39,9 @@ export function iceTimeRows(matches: MatchRow[], registry: Map<string, string>) 
       for (const slotId of filled) {
         const p = slots[slotId]!;
         if (!p.id || !registry.has(p.id)) continue; // bara våra spelare
+        const k = slotKind(slotId);
+        if (!k) continue; // okänd plats (t.ex. äldre eller trasig uppställning)
         const r = row(p.id);
-        const k = slotKind(slotId)!;
         const t = mins.get(slotId) ?? 0;
         r.matches++;
         r.minutes += t;

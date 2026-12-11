@@ -72,4 +72,19 @@ describe.skipIf(!hasDb)("hockeykort", () => {
     await member.cards.delete({ playerId: "km" });
     expect(await getCardSource("km")).toBeNull();
   });
+
+  it("Min profil: en inloggad medlem ser bara sin egen profil och speltid", async () => {
+    const existing = new Set((await listPlayers()).map((p) => p.id));
+    if (!existing.has("km")) await createPlayer({ id: "km", name: "Kort Medlem", externalId: "9301" } as never);
+    if (!existing.has("ko")) await createPlayer({ id: "ko", name: "Kort Annan" });
+    const member = appRouter.createCaller({ req: {} as never, res: {} as never, session: null, member: { sid: "s", memberId: 9301 } } as never);
+    await member.players.profile({ id: "km" });
+    await member.players.history({ id: "km" });
+    await expect(member.players.profile({ id: "ko" })).rejects.toThrow(/egna/);
+    const ice = await member.scoreStats.iceTime({});
+    expect(ice.every((r) => r.id === "km")).toBe(true);
+    const anon = appRouter.createCaller({ req: {} as never, res: {} as never, session: null, member: null } as never);
+    await expect(anon.scoreStats.iceTime({})).rejects.toThrow();
+    await expect(anon.players.profile({ id: "km" })).rejects.toThrow();
+  });
 });

@@ -322,7 +322,7 @@ export default function Hub() {
           </Link>
           )}
 
-          {hasModule("players") && (
+          {(hasModule("players") || !!member.data?.playerId) && (
           <Link href="/players">
             <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] hover:border-sky-500/60 transition-all duration-300 cursor-pointer">
               <div className="p-5 sm:p-6 flex items-center gap-4">
@@ -330,8 +330,8 @@ export default function Hub() {
                   <Users size={24} className="text-sky-400" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">Spelare</h2>
-                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">Spelarregister: namn, nummer, position, lag och medlemskap</p>
+                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">{hasModule("players") ? "Spelare" : "Min profil"}</h2>
+                  <p className="text-white/40 text-xs sm:text-sm mt-0.5">{hasModule("players") ? "Spelarregister: namn, nummer, position, lag och medlemskap" : "Din statistik och form"}</p>
                 </div>
                 <ChevronRight size={20} className="text-white/20 group-hover:text-sky-400 transition-colors flex-shrink-0" />
               </div>

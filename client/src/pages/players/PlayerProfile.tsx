@@ -250,7 +250,8 @@ export function PlayerProfileView({ player, all }: { player: Basic; all: Basic[]
         </>
       )}
 
-      {/* Jämför */}
+      {/* Jämför (inte i Min profil – där finns inga andra spelare) */}
+      {others.length > 0 && (
       <Section title="Jämför med">
         <select
           value={compareId}
@@ -265,6 +266,7 @@ export function PlayerProfileView({ player, all }: { player: Basic; all: Basic[]
           <CompareTable a={{ name: player.name, p, pir: pir.data ?? null }} b={{ id: other.id, name: other.name, p: compare.data, pir: comparePir.data ?? null }} />
         )}
       </Section>
+      )}
     </div>
   );
 }

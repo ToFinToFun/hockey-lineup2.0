@@ -1,10 +1,11 @@
+import { assertOwnOrModule } from "../ownAccess";
 import { getAltPositions, setAltPosition } from "../altPositions";
 import { getConfigValue } from "../scoreDb";
 import { teamSuggestions, applyTeams } from "../teamRecovery";
 import { z } from "zod";
 import { hasHistory, membershipManaged, removeUnlinkedPlayer } from "../playerLink";
 import { TRPCError } from "@trpc/server";
-import { adminProcedure, lineupProcedure, router, moduleProcedure } from "../_core/trpc";
+import { adminProcedure, lineupProcedure, router, moduleProcedure, publicProcedure } from "../_core/trpc";
 import { seasonHistory, seasonOf } from "../playerHistory";
 import { playerProfile } from "../playerProfile";
 import { getAllMatchResults } from "../scoreDb";
@@ -146,17 +147,20 @@ export const playersRouter = router({
   list: moduleProcedure("media", "cards", "stats", "players", "matches", "report", "activities", "lineup").query(() => listPlayers()),
 
   /** Matcher, positioner, lag, mål och assist per säsong för en spelare. */
-  history: moduleProcedure("players", "stats", "cards")
+  history: publicProcedure
     .input(z.object({ id: z.string().min(1).max(64), includeExternal: z.boolean().optional() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      await assertOwnOrModule(ctx, input.id, ["players", "stats", "cards"]);
       const all = seasonHistory(await getAllMatchResults({ includeExternal: input.includeExternal }));
       return all.get(input.id) ?? [];
     }),
 
   /** Profil: matchlogg, form, rekord och kemi (kedjekamrater, lagkamrater, motståndare). */
-  profile: moduleProcedure("players", "stats", "cards")
+  profile: publicProcedure
     .input(z.object({ id: z.string().min(1).max(64), includeExternal: z.boolean().optional() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      // Inloggad medlem: bara sin egen profil (Min profil)
+      await assertOwnOrModule(ctx, input.id, ["players", "stats", "cards"]);
       const players = await listPlayers();
       const names = new Map(players.map((p) => [p.id, p.name] as [string, string]));
       return playerProfile(await getAllMatchResults({ includeExternal: input.includeExternal }), input.id, names);

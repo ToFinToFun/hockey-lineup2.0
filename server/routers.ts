@@ -6,6 +6,7 @@ import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, lineupProcedure, adminProcedure, moduleProcedure, lineupOrModuleProcedure, scoreProcedure, liveProcedure, broadcastProcedure, memberProcedure, router } from "./_core/trpc";
 import { authRouter } from "./routers/auth";
 import { canLineup, isAdmin, hasModule } from "./auth";
+import { assertOwnOrModule } from "./ownAccess";
 import { pirAllowed } from "./pirAccess";
 import { playersRouter } from "./routers/players";
 import { activitiesRouter } from "./routers/activities";
@@ -254,11 +255,8 @@ async function buildLiveState(ctx: TrpcContext) {
 let liveStateCache: { at: number; value: Awaited<ReturnType<typeof buildLiveState>> } | null = null;
 
 /** Hockeykortet: styrelsen/modulen får alla kort, en inloggad medlem bara sitt eget. */
-async function assertCardAccess(ctx: { session: Parameters<typeof hasModule>[0]; member: { memberId: number } | null }, playerId: string, modules: Parameters<typeof hasModule>[1][]) {
-  if (hasModule(ctx.session, ...modules)) return;
-  if (ctx.member && (await playerForMember(ctx.member.memberId))?.id === playerId) return;
-  throw new TRPCError({ code: "FORBIDDEN", message: "Du kan bara ändra ditt eget hockeykort" });
-}
+const assertCardAccess = (ctx: Parameters<typeof assertOwnOrModule>[0], playerId: string, modules: Parameters<typeof assertOwnOrModule>[2]) =>
+  assertOwnOrModule(ctx, playerId, modules, "Du kan bara ändra ditt eget hockeykort");
 
 export const appRouter = router({
   system: systemRouter,

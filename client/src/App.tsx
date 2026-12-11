@@ -76,7 +76,22 @@ function CardsPage(props: any) {
   return <CardsGuarded {...props} />;
 }
 const HistoryPage = guard(["matches"], HistoryApp);
-const PlayersPage = guard(["players"], PlayersApp);
+const PlayersGuarded = guard(["players"], PlayersApp);
+const MyProfileApp = lazy(() => import("./pages/players/MyProfile"));
+/** Spelare: hela registret med behörighet, annars den inloggade medlemmens egen profil */
+function PlayersPage(props: any) {
+  const auth = useAuth();
+  const me = trpc.member.me.useQuery(undefined, { retry: false, staleTime: 60_000 });
+  if (auth.loading || me.isLoading) return <div className="min-h-[100dvh] bg-[#0a0a0a]" />;
+  if (!auth.hasModule("players") && me.data) {
+    return (
+      <Suspense fallback={<div className="min-h-[100dvh] bg-[#0a0a0a]" />}>
+        <MyProfileApp />
+      </Suspense>
+    );
+  }
+  return <PlayersGuarded {...props} />;
+}
 const ReportPage = guard(["report", "matches"], ReportApp);
 const SponsorsPage = guard("admin", SponsorsApp);
 const SettingsPage = guard("admin", SettingsApp);
