@@ -7,6 +7,12 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.31.0 – 2026-12-11
+
+- **Spelare för medlemmar:** en inloggad medlem utan behörighet till Spelare ser sin egen profil (statistik, speltid, form) – ingen lista och ingen redigering.
+- **Spelare:** hela namnet syns, position och lag i Lineups färger, filtren Alla / Medlem / Ej medlem / Inaktiv.
+- **Speltid:** tål uppställningar med okända platser.
+
 ## 3.30.1 – 2026-12-11
 
 - **Startsidan:** Statistik och Spelare före Aktiviteter; Aktiviteter före Hockeykort.
