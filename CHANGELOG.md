@@ -7,6 +7,11 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.29.0 – 2026-12-11
+
+- **Födelsedagar:** 🎂 vid namnet i Lineup och i laguppställningen på Live när träningen eller matchen är på spelarens födelsedag. Dag och månad kommer från medlemsregistret (aldrig personnummer eller år); den som inte vill kan väljas bort i registret.
+- **Webbplatsen på startsidan:** ikonen är en liten webbläsare med klubbens logga.
+
 ## 3.28.0 – 2026-12-09
 
 - **Webbplatsen på startsidan:** en ruta längst ner leder till föreningens webbplats (tills vidare nya.stalstadens.se). Adressen ändras under Inställningar → Klubb.
