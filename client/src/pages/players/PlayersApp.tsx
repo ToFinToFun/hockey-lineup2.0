@@ -1,4 +1,5 @@
-import { posLabel } from "@shared/positions";
+import { posLabel, POSITION_BASE_COLORS, WAIVERS } from "@shared/positions";
+import { CAPTAIN_COLORS } from "@/lib/positionColors";
 import { wlt } from "@shared/statAbbr";
 /**
  * PlayersApp – spelarregistret (styrelsen).
@@ -149,7 +150,7 @@ export default function PlayersApp() {
   const list = trpc.players.list.useQuery();
   const [filter, setFilter] = useState<Filter>("active");
   const [q, setQ] = useState("");
-  type SortKey = "name" | "number" | "position" | "team";
+  type SortKey = "name" | "number" | "position" | "team" | "member";
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
   const toggleSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: (s.dir * -1) as 1 | -1 } : { key, dir: 1 }));
   const [editing, setEditing] = useState<Row | "new" | null>(null);
@@ -176,6 +177,7 @@ export default function PlayersApp() {
         if (sort.key === "number") d = num(a.number) - num(b.number);
         else if (sort.key === "position") d = posRank(a.position) - posRank(b.position);
         else if (sort.key === "team") d = teamRank(a.teamColor) - teamRank(b.teamColor);
+        else if (sort.key === "member") d = Number(a.isMember) - Number(b.isMember);
         else d = byName;
         // Tomma värden alltid sist, lika värden i namnordning
         return (d * sort.dir) || byName;
@@ -231,7 +233,7 @@ export default function PlayersApp() {
 
         <div className="flex items-center gap-1.5 text-[11px]">
           <span className="text-white/40 mr-1">Sortera:</span>
-          {([["name", "Namn"], ["number", "Nr"], ["position", "Position"], ["team", "Lag"]] as const).map(([k, l]) => (
+          {([["name", "Namn"], ["number", "Nr"], ["position", "Position"], ["team", "Lag"], ["member", "Medlem"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => toggleSort(k)}
               className={`px-2.5 py-1 rounded-full border ${sort.key === k ? "bg-white/10 border-white/25 text-white" : "border-white/10 text-white/50 hover:text-white/80"}`}>
               {l}{sort.key === k ? (sort.dir === 1 ? " ↑" : " ↓") : ""}
@@ -242,17 +244,30 @@ export default function PlayersApp() {
         {list.isLoading ? <Loader2 className="animate-spin text-white/40" /> : (
           <div className="divide-y divide-white/5 rounded-2xl border border-white/5 overflow-hidden">
             {visible.map((r) => (
-              <button key={r.id} onClick={() => setEditing(r)} className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-white/5">
-                <span className="w-9 text-right font-mono text-white/50 text-sm">{r.number ? `#${r.number}` : ""}</span>
-                <span className="flex-1 min-w-0">
-                  <span className="block text-sm truncate">{r.name}{r.captainRole ? <span className="ml-1 text-amber-300 font-bold">{r.captainRole}</span> : null}</span>
+              <button key={r.id} onClick={() => setEditing(r)} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-white/5">
+                <span className="w-9 shrink-0 text-right font-mono text-white/50 text-sm">{r.number ? `#${r.number}` : ""}</span>
+                <span className="flex-1 min-w-0 text-sm leading-tight break-words">
+                  {r.name}
+                  {r.captainRole ? <span className="ml-1 font-bold" style={{ color: CAPTAIN_COLORS[r.captainRole as "C" | "A"] }}>{r.captainRole}</span> : null}
+                  {!r.active && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-white/40">inaktiv</span>}
                 </span>
-                <span className="text-[11px] w-8 text-white/60" title={r.position ? positionName(r.position) : "Ingen position"}>{posLabel(r.position) || "–"}</span>
-                <span className={`text-[11px] w-10 ${r.teamColor === "green" ? "text-emerald-400" : r.teamColor === "white" ? "text-white" : "text-white/20"}`}>{teamLabel(r.teamColor) || "–"}</span>
-                {r.isMember
-                  ? <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300" title={r.externalId ? "Kopplad till medlemsregistret på sajten" : undefined}>medlem</span>
-                  : <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">ej medlem</span>}
-                {!r.active && <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-white/40">inaktiv</span>}
+                {(() => {
+                  const c = POSITION_BASE_COLORS[r.position as keyof typeof POSITION_BASE_COLORS];
+                  return (
+                    <span className="shrink-0 w-7 text-center text-[11px] font-bold rounded py-0.5" title={r.position ? positionName(r.position) : "Ingen position"}
+                      style={c ? { backgroundColor: `${c}26`, color: c } : { color: "#ffffff40" }}>
+                      {posLabel(r.position) || "–"}
+                    </span>
+                  );
+                })()}
+                <span className="shrink-0 w-14 text-center text-[11px] font-semibold rounded py-0.5"
+                  style={r.teamColor === "green" ? { backgroundColor: "#10b98126", color: "#34d399" } : r.teamColor === "white" ? { backgroundColor: "#ffffff1f", color: "#ffffff" } : { backgroundColor: `${WAIVERS.color}1f`, color: WAIVERS.color }}>
+                  {teamLabel(r.teamColor) || WAIVERS.name}
+                </span>
+                <span className={`shrink-0 w-5 text-center text-sm font-bold ${r.isMember ? "text-emerald-400" : "text-red-400"}`}
+                  title={r.isMember ? "Medlem" : "Ej medlem"} aria-label={r.isMember ? "Medlem" : "Ej medlem"}>
+                  {r.isMember ? "✓" : "✗"}
+                </span>
               </button>
             ))}
             {visible.length === 0 && <p className="p-4 text-sm text-white/40">Inga spelare.</p>}
