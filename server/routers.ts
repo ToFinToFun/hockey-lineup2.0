@@ -3,14 +3,14 @@ import { TRPCError } from "@trpc/server";
 import { sponsorsManagedBySite } from "./sponsorSync";
 import { notifySite } from "./integration";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, lineupProcedure, adminProcedure, moduleProcedure, lineupOrModuleProcedure, scoreProcedure, liveProcedure, broadcastProcedure, router } from "./_core/trpc";
+import { publicProcedure, lineupProcedure, adminProcedure, moduleProcedure, lineupOrModuleProcedure, scoreProcedure, liveProcedure, broadcastProcedure, memberProcedure, router } from "./_core/trpc";
 import { authRouter } from "./routers/auth";
 import { canLineup, isAdmin, hasModule } from "./auth";
 import { pirAllowed } from "./pirAccess";
 import { playersRouter } from "./routers/players";
 import { activitiesRouter } from "./routers/activities";
 import { memberRouter } from "./routers/member";
-import { appAttendance, getAttendanceSource, setAppAttendanceByName } from "./activities";
+import { appAttendance, getAttendanceSource, setAppAttendanceByName, playerForMember } from "./activities";
 import { newsExists, fetchAttendance, updateAttendance, publishNews, deleteNews, fetchAccountName, NEWS_ADMIN_URL, type AttendingStatus } from "./lagetSe";
 import { seasonHistory, recentForm, recentWinners, matchesBetween } from "./playerHistory";
 import { ENV } from "./_core/env";
@@ -253,6 +253,13 @@ async function buildLiveState(ctx: TrpcContext) {
 }
 let liveStateCache: { at: number; value: Awaited<ReturnType<typeof buildLiveState>> } | null = null;
 
+/** Hockeykortet: styrelsen/modulen får alla kort, en inloggad medlem bara sitt eget. */
+async function assertCardAccess(ctx: { session: Parameters<typeof hasModule>[0]; member: { memberId: number } | null }, playerId: string, modules: Parameters<typeof hasModule>[1][]) {
+  if (hasModule(ctx.session, ...modules)) return;
+  if (ctx.member && (await playerForMember(ctx.member.memberId))?.id === playerId) return;
+  throw new TRPCError({ code: "FORBIDDEN", message: "Du kan bara ändra ditt eget hockeykort" });
+}
+
 export const appRouter = router({
   system: systemRouter,
   auth: authRouter,
@@ -490,10 +497,23 @@ export const appRouter = router({
 
   cards: router({
     list: moduleProcedure("media", "cards", "stats", "players", "matches", "report").query(() => listCards()),
-    stats: moduleProcedure("media", "cards", "stats", "players", "matches", "report")
+    /** Inloggad medlem: den egna spelaren och det egna sparade kortet (för att redigera sitt kort) */
+    mine: memberProcedure.query(async ({ ctx }) => {
+      const p = await playerForMember(ctx.member.memberId);
+      if (!p) return { player: null, card: null };
+      const card = (await listCards()).find((c) => c.playerId === p.id) ?? null;
+      return {
+        player: { id: p.id, name: p.name, number: p.number ?? null, position: p.position ?? null, teamColor: p.teamColor ?? null, captainRole: p.captainRole ?? null, active: p.active },
+        card,
+      };
+    }),
+    stats: publicProcedure
       .input(z.object({ playerId: z.string().min(1).max(64), includeExternal: z.boolean().optional() }))
-      .query(({ input }) => cardStats(input.playerId, { includeExternal: input.includeExternal })),
-    save: moduleProcedure("cards")
+      .query(async ({ ctx, input }) => {
+        await assertCardAccess(ctx, input.playerId, ["media", "cards", "stats", "players", "matches", "report"]);
+        return cardStats(input.playerId, { includeExternal: input.includeExternal });
+      }),
+    save: publicProcedure
       .input(z.object({
         playerId: z.string().min(1).max(64),
         settings: z.record(z.string(), z.unknown()),
@@ -503,7 +523,8 @@ export const appRouter = router({
         /** Friläggningsmask som PNG (base64); null tar bort den */
         maskBase64: z.string().max(600_000, "Masken är för stor").regex(/^[A-Za-z0-9+/=]+$/).nullable().optional(),
       }))
-      .mutation(async ({ input }) => {
+      .mutation(async ({ ctx, input }) => {
+        await assertCardAccess(ctx, input.playerId, ["cards"]);
         if (input.sourceBase64 && !input.sourceBase64.startsWith("/9j/")) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Fotot måste vara JPEG" });
         }
@@ -517,9 +538,10 @@ export const appRouter = router({
         });
         return { success: true, profileUpdated };
       }),
-    delete: moduleProcedure("cards")
+    delete: publicProcedure
       .input(z.object({ playerId: z.string().min(1).max(64) }))
-      .mutation(async ({ input }) => {
+      .mutation(async ({ ctx, input }) => {
+        await assertCardAccess(ctx, input.playerId, ["cards"]);
         await deleteCard(input.playerId);
         return { success: true };
       }),

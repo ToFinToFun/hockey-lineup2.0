@@ -4,6 +4,7 @@
  * Links to Score Tracker (/score) and Lineup (/lineup)
  */
 
+import { useState } from "react";
 import { teamName, teamSingular, teamGenitive, defaultTeamNames } from "@shared/teams";
 import { teamLogo, club, clubHeading } from "@shared/club";
 import { Link } from "wouter";
@@ -17,6 +18,26 @@ import { BarChart3, Users, ChevronRight, Trophy, ClipboardList, Timer, TrendingU
 // CDN links can expire or reject requests in production, while Vite serves
 // everything in client/public from the site root.
 const BG_URL = "/images/background.jpg";
+
+/** Medlemmens hockeykort som ikon för Mina sidor; utan bild visas den vanliga ikonen. */
+function MemberCardIcon({ playerId }: { playerId: string | null }) {
+  const [failed, setFailed] = useState(false);
+  if (!playerId || failed) {
+    return (
+      <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-emerald-400/10 border border-emerald-400/20 flex items-center justify-center">
+        <UserRound size={24} className="text-emerald-300" />
+      </div>
+    );
+  }
+  return (
+    <img
+      src={`/api/players/${encodeURIComponent(playerId)}/photo`}
+      alt=""
+      onError={() => setFailed(true)}
+      className="flex-shrink-0 h-14 sm:h-16 w-auto rounded-[4px] shadow-md"
+    />
+  );
+}
 
 export default function Hub() {
   const { isAdmin, canEditLineup, hasModule } = useAuth();
@@ -85,9 +106,8 @@ export default function Hub() {
             <Link href="/mina">
               <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-emerald-500/40 hover:border-emerald-400/70 transition-all duration-300 cursor-pointer">
                 <div className="p-5 sm:p-6 flex items-center gap-4">
-                  <div className="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-emerald-400/10 border border-emerald-400/20 flex items-center justify-center">
-                    <UserRound size={24} className="text-emerald-300" />
-                  </div>
+                  {/* Ikonen är medlemmens hockeykort (standardkortet om inget eget finns) */}
+                  <MemberCardIcon playerId={member.data.playerId} />
                   <div className="flex-1 min-w-0">
                     <h2 className="text-lg sm:text-xl font-bold tracking-tight">Mina sidor</h2>
                     <p className="text-white/40 text-xs sm:text-sm mt-0.5">Aktiviteter, meddelanden och chatt</p>
@@ -272,7 +292,7 @@ export default function Hub() {
           )}
 
           {/* Hockey Cards */}
-          {hasModule("cards") && (
+          {(hasModule("cards") || !!member.data?.playerId) && (
           <Link href="/cards">
             <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-[#2a2a2a] hover:border-purple-500/60 transition-all duration-300 cursor-pointer">
               {/* Accent line */}
@@ -285,7 +305,7 @@ export default function Hub() {
                 <div className="flex-1 min-w-0">
                   <h2 className="text-lg sm:text-xl font-bold tracking-tight">Hockeykort</h2>
                   <p className="text-white/40 text-xs sm:text-sm mt-0.5">
-                    Foto + statistik som samlarkort i klubbens stilar
+                    {hasModule("cards") ? "Foto + statistik som samlarkort i klubbens stilar" : "Skapa ditt eget kort med foto och statistik"}
                   </p>
                   <div className="flex items-center gap-3 mt-2">
                     <span className="inline-flex items-center gap-1 text-[10px] text-white/30 bg-white/5 px-2 py-0.5 rounded-full">

@@ -54,4 +54,22 @@ describe.skipIf(!hasDb)("hockeykort", () => {
     await caller.cards.delete({ playerId: "ka" });
     expect(await getCardSource("ka")).toBeNull();
   });
+
+  it("en inloggad medlem kan bara se och ändra sitt eget kort", async () => {
+    const existing = new Set((await listPlayers()).map((p) => p.id));
+    if (!existing.has("km")) await createPlayer({ id: "km", name: "Kort Medlem", externalId: "9301" } as never);
+    if (!existing.has("ko")) await createPlayer({ id: "ko", name: "Kort Annan" });
+    const member = appRouter.createCaller({ req: {} as never, res: {} as never, session: null, member: { sid: "s", memberId: 9301 } } as never);
+    const mine = await member.cards.mine();
+    expect(mine.player?.id).toBe("km");
+    await member.cards.save({ playerId: "km", settings: { skin: "gron", name: "Kungen" }, sourceBase64: JPEG });
+    expect((await member.cards.mine()).card?.settings).toEqual({ skin: "gron", name: "Kungen" });
+    await member.cards.stats({ playerId: "km" });
+    await expect(member.cards.save({ playerId: "ko", settings: {}, sourceBase64: JPEG })).rejects.toThrow(/eget/);
+    await expect(member.cards.delete({ playerId: "ko" })).rejects.toThrow(/eget/);
+    await expect(member.cards.stats({ playerId: "ko" })).rejects.toThrow(/eget/);
+    await expect(member.cards.list()).rejects.toThrow();
+    await member.cards.delete({ playerId: "km" });
+    expect(await getCardSource("km")).toBeNull();
+  });
 });

@@ -27,6 +27,9 @@ export { cellsFor, defaultStatsTitle, currentSeasonLabel } from "@shared/cardSta
 const POSITIONS = ["", "G", "D", "C", "LW", "RW", "F"];
 /** Spelarregistrets positioner → kortets */
 
+/** Instruktionen till medlemmen – ska vara sann: se clubCardSettings i shared/cardRender.ts */
+export const OWN_CARD_TEXT = "Skapa ditt eget hockeykort som du vill och spara det. I appen och i klubbens inlägg används alltid ditt riktiga namn, nummer och statistik – bara bilden och stilen följer med.";
+
 async function loadImg(src: string): Promise<HTMLImageElement> {
   return new Promise((res, rej) => {
     const i = new Image();
@@ -36,13 +39,18 @@ async function loadImg(src: string): Promise<HTMLImageElement> {
   });
 }
 
-export default function CardsApp() {
+/** own: inloggad medlem utan behörighet till Hockeykort – redigerar bara sitt eget kort */
+export default function CardsApp({ own = false }: { own?: boolean }) {
   const [, setLocation] = useLocation();
   const utils = trpc.useUtils();
-  const players = trpc.players.list.useQuery();
-  const saved = trpc.cards.list.useQuery();
-  const saveCard = trpc.cards.save.useMutation({ onSuccess: () => utils.cards.list.invalidate() });
-  const deleteCard = trpc.cards.delete.useMutation({ onSuccess: () => utils.cards.list.invalidate() });
+  const allPlayers = trpc.players.list.useQuery(undefined, { enabled: !own });
+  const allSaved = trpc.cards.list.useQuery(undefined, { enabled: !own });
+  const mine = trpc.cards.mine.useQuery(undefined, { enabled: own });
+  const players = own ? { data: mine.data ? (mine.data.player ? [mine.data.player] : []) : undefined } : allPlayers;
+  const saved = own ? { data: mine.data ? (mine.data.card ? [mine.data.card] : []) : undefined } : allSaved;
+  const refresh = () => { void utils.cards.list.invalidate(); void utils.cards.mine.invalidate(); };
+  const saveCard = trpc.cards.save.useMutation({ onSuccess: refresh });
+  const deleteCard = trpc.cards.delete.useMutation({ onSuccess: refresh });
 
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -102,6 +110,11 @@ export default function CardsApp() {
       setSettings(base);
     }
   }, [players.data, saved.data]);
+
+  // Medlemmen: det egna kortet väljs direkt
+  useEffect(() => {
+    if (own && !playerId && mine.data?.player) void choosePlayer(mine.data.player.id);
+  }, [own, playerId, mine.data, choosePlayer]);
 
   // Listan över sparade kort kan komma efter att spelaren valts – ladda då kortet
   const autoLoaded = useRef<string | null>(null);
@@ -270,8 +283,8 @@ export default function CardsApp() {
       await saveCard.mutateAsync({ playerId, settings: settings as unknown as Record<string, unknown>, sourceBase64: newSource ?? undefined, maskBase64: newMask });
       setNewSource(null);
       setNewMask(undefined);
-      toast.success("Kortet är sparat – det är nu spelarens bild", {
-        description: "Används överallt och uppdateras automatiskt efter varje godkänd match.",
+      toast.success(own ? "Ditt kort är sparat" : "Kortet är sparat – det är nu spelarens bild", {
+        description: own ? "Bilden och stilen används i appen och i klubbens inlägg, med ditt riktiga namn, nummer och statistik." : "Används överallt och uppdateras automatiskt efter varje godkänd match.",
       });
     } catch (e) {
       toast.error("Kunde inte spara", { description: (e as Error).message });
@@ -335,7 +348,20 @@ export default function CardsApp() {
       </header>
 
       <main className="max-w-5xl mx-auto p-4 grid gap-5 lg:grid-cols-[260px_minmax(0,380px)_minmax(0,1fr)]">
-        {/* Spelare */}
+        {/* Spelare (medlemmen: bara sitt eget kort) */}
+        {own ? (
+        <section className="space-y-2">
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-sm text-white/75 space-y-2">
+            <p className="font-semibold text-white">Ditt hockeykort</p>
+            <p>{OWN_CARD_TEXT}</p>
+          </div>
+          {mine.data && !mine.data.player && (
+            <p className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-100">
+              Du är inte kopplad till en spelare än. Kontakta styrelsen, så fixar de det.
+            </p>
+          )}
+        </section>
+        ) : (
         <section className="space-y-2">
           <div className="relative">
             <Search size={14} className="absolute left-2.5 top-2.5 text-white/35" />
@@ -354,8 +380,9 @@ export default function CardsApp() {
               </li>
             ))}
           </ul>
-          <p className="text-[10px] text-white/35">Hockeykortet är spelarens bild överallt. "Kort" = eget kort med foto (uppdateras automatiskt efter varje godkänd match); övriga har standardkortet i lagets färg.</p>
+          <p className="text-[10px] text-white/35">Hockeykortet är spelarens bild överallt. "Kort" = eget kort med foto (uppdateras automatiskt efter varje godkänd match); övriga har standardkortet i lagets färg. Namn, nummer, position och C/A hämtas alltid från spelaren – från kortet följer bara foto och stil med.</p>
         </section>
+        )}
 
         {/* Förhandsvisning */}
         <section className="space-y-2">

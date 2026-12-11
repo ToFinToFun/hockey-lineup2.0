@@ -33,3 +33,25 @@ export async function deletePlayerPhoto(playerId: string) {
   const db = await requireDb();
   await db.delete(playerPhotos).where(eq(playerPhotos.playerId, playerId));
 }
+
+// Fingeravtryck av den ritade bilden per spelare (app_config), så att oförändrade kort inte ritas om
+const HASH_KEY = "player_photo_hashes";
+let hashes: Record<string, string> | null = null;
+
+async function loadHashes(): Promise<Record<string, string>> {
+  if (hashes) return hashes;
+  const { getConfigValue } = await import("./scoreDb");
+  try { hashes = JSON.parse((await getConfigValue(HASH_KEY)) ?? "{}") as Record<string, string>; } catch { hashes = {}; }
+  return hashes;
+}
+
+export async function getPlayerPhotoHash(playerId: string): Promise<string | null> {
+  return (await loadHashes())[playerId] ?? null;
+}
+
+export async function setPlayerPhotoHash(playerId: string, hash: string | null) {
+  const h = await loadHashes();
+  if (hash) h[playerId] = hash; else delete h[playerId];
+  const { setConfigValue } = await import("./scoreDb");
+  await setConfigValue(HASH_KEY, JSON.stringify(h));
+}

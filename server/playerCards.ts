@@ -35,12 +35,6 @@ export async function getCardRow(playerId: string) {
   return row ?? null;
 }
 
-export async function listLiveProfileIds(): Promise<string[]> {
-  const db = await requireDb();
-  // Hockeykortet är profilbilden: alla sparade kort hålls uppdaterade
-  return (await db.select({ id: playerCards.playerId }).from(playerCards)).map((r) => r.id);
-}
-
 export async function setRenderedHash(playerId: string, hash: string | null) {
   const db = await requireDb();
   await db.update(playerCards).set({ renderedHash: hash }).where(eq(playerCards.playerId, playerId));
@@ -83,8 +77,8 @@ export async function deleteCard(playerId: string) {
   const db = await requireDb();
   const row = await getCardRow(playerId);
   await db.delete(playerCards).where(eq(playerCards.playerId, playerId));
-  // Profilbilden var det ritade kortet: ta bort den så att standardkortet visas
-  if (row?.renderedHash) await import("./playerPhotos").then((m) => m.deletePlayerPhoto(playerId)).catch(() => undefined);
+  // Bilden ritas om som standardkortet (lagets färg, utan foto)
+  if (row) await import("./cardProfile").then((m) => m.refreshLiveProfile(playerId, true)).catch(() => undefined);
 }
 
 /** Statistiken för kortet: innevarande säsong (från 1 augusti), slutspel, försäsong, totalt och form. */

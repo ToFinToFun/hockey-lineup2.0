@@ -112,8 +112,9 @@ async function startServer() {
   // spelarkortet öppnas; ETag gör att webbläsaren återanvänder bilden tills den byts.
   app.get("/api/players/:id/photo", async (req, res) => {
     try {
-      const { session } = await effectiveSession(req);
-      if (!session) return res.status(401).end();
+      const { session, member } = await effectiveSession(req);
+      // Bilden är hockeykortet: inloggade medlemmar får se sin egen (Mina sidor)
+      if (!session && !(member && (await import("../activities").then((m) => m.playerForMember(member.memberId)))?.id === String(req.params.id))) return res.status(401).end();
       const photo = await getPlayerPhoto(String(req.params.id).slice(0, 64));
       if (!photo) return res.status(404).end();
       const etag = `"${photo.updatedAt.getTime()}"`;
@@ -129,8 +130,9 @@ async function startServer() {
   // Hockeykortets originalfoto – bara styrelsen (hockeykorten är en styrelsemodul)
   app.get("/api/players/:id/card-source", async (req, res) => {
     try {
-      const { session } = await effectiveSession(req);
-      if (!hasModule(session, "cards", "media")) return res.status(401).end();
+      const { session, member } = await effectiveSession(req);
+      // Medlemmen får sitt eget foto (för att redigera sitt kort)
+      if (!hasModule(session, "cards", "media") && !(member && (await import("../activities").then((m) => m.playerForMember(member.memberId)))?.id === String(req.params.id).slice(0, 64))) return res.status(401).end();
       const src = await getCardSource(String(req.params.id).slice(0, 64));
       if (!src) return res.status(404).end();
       const etag = `"${src.updatedAt.getTime()}"`;
@@ -146,8 +148,9 @@ async function startServer() {
   // Hockeykortets friläggningsmask (gråskala-PNG) – bara styrelsen
   app.get("/api/players/:id/card-mask", async (req, res) => {
     try {
-      const { session } = await effectiveSession(req);
-      if (!hasModule(session, "cards", "media")) return res.status(401).end();
+      const { session, member } = await effectiveSession(req);
+      // Medlemmen får sitt eget foto (för att redigera sitt kort)
+      if (!hasModule(session, "cards", "media") && !(member && (await import("../activities").then((m) => m.playerForMember(member.memberId)))?.id === String(req.params.id).slice(0, 64))) return res.status(401).end();
       const m = await getCardMask(String(req.params.id).slice(0, 64));
       if (!m) return res.status(404).end();
       const etag = `"m${m.updatedAt.getTime()}"`;

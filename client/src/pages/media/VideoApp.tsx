@@ -20,7 +20,7 @@ import { trpc } from "@/lib/trpc";
 import { useSponsors, pickLeastShown, type Sponsor } from "@/lib/sponsors";
 import { starCandidates, autoStars, starCounts, type StarCandidate } from "@/lib/starsOfGame";
 import type { ReportMatch } from "@/components/score/MatchReportModal";
-import { renderCard, defaultCardFor, DEFAULT_SETTINGS as CARD_DEFAULTS, type CardSettings } from "@shared/cardRender";
+import { renderCard, clubCardSettings, DEFAULT_SETTINGS as CARD_DEFAULTS, type CardSettings } from "@shared/cardRender";
 import { cellsFor } from "@shared/cardStats";
 import { teamName, teamColor } from "@shared/teams";
 import { POSITION_LABELS, type Position } from "@/lib/players";
@@ -378,7 +378,9 @@ export default function VideoApp() {
         const [photo, mask] = card
           ? await Promise.all([load(`/api/players/${encodeURIComponent(playerId)}/card-source?v=${v}`), load(`/api/players/${encodeURIComponent(playerId)}/card-mask?v=${v}`)])
           : [null, null];
-        let settings: CardSettings = card ? { ...CARD_DEFAULTS, ...(card.settings as Partial<CardSettings>) } : { ...defaultCardFor(reg as never), blankPhoto: true };
+        let settings: CardSettings = reg
+          ? clubCardSettings(reg as never, card ? (card.settings as Partial<CardSettings>) : null)
+          : { ...CARD_DEFAULTS, ...(card!.settings as Partial<CardSettings>) };
         // Kortet visar samma statistik som valts för videon (kortet i registret ändras inte)
         if (settings.statsMode !== "none") {
           settings = stats

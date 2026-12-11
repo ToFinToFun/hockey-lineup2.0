@@ -1,8 +1,10 @@
 /**
  * Profilkort som uppdateras automatiskt.
  *
- * Spelare vars sparade hockeykort används som profilbild (liveProfile) får kortet
- * omritat på servern när statistiken ändrats – inte vid sidladdning. Det sker:
+ * Hockeykortet är varje spelares bild: det sparade kortet, annars standardkortet
+ * (lagets färg, utan foto). Namn, nummer, position och C/A kommer alltid från
+ * spelaren (clubCardSettings). Bilden ritas om på servern när något som syns
+ * ändrats – inte vid sidladdning. Det sker:
  *  - en kort stund efter att en match sparats, godkänts, ändrats eller tagits bort
  *    (flera ändringar i rad slås ihop till en körning),
  *  - när kortet sparas med "profilbild",
@@ -12,18 +14,19 @@
  * blir en vanlig profilbild (liten JPEG) som visas precis som förut.
  */
 import { createHash } from "crypto";
-import { renderCard, DEFAULT_SETTINGS, type CardSettings } from "../shared/cardRender";
+import { renderCard, clubCardSettings, type CardSettings } from "../shared/cardRender";
 import { serverCanvas } from "./serverCanvas";
 import { cellsFor } from "../shared/cardStats";
-import { cardStats, getCardRow, listLiveProfileIds, setRenderedHash } from "./playerCards";
-import { setPlayerPhoto } from "./playerPhotos";
+import { cardStats, getCardRow, setRenderedHash } from "./playerCards";
+import { getPlayer, listPlayers } from "./playersDb";
+import { getPlayerPhotoHash, setPlayerPhoto, setPlayerPhotoHash } from "./playerPhotos";
 
 type Napi = typeof import("@napi-rs/canvas");
 let napi: Napi | null = null;
 
 /** Kortets val med aktuell statistik (samma logik som i webbläsaren). */
-export function settingsWithStats(saved: Partial<CardSettings>, stats: Awaited<ReturnType<typeof cardStats>>): CardSettings {
-  const s: CardSettings = { ...DEFAULT_SETTINGS, ...saved };
+export function settingsWithStats(base: CardSettings, stats: Awaited<ReturnType<typeof cardStats>>): CardSettings {
+  const s: CardSettings = { ...base };
   if (s.statsMode === "custom" || s.statsMode === "none") return { ...s, form: stats.form };
   const { title, cells } = cellsFor(s.statsMode, stats);
   const isDefault = !s.statsTitle || /^(Säsong|Slutspel|Försäsong) \d{4}\/\d{2}$/.test(s.statsTitle) || s.statsTitle === "Karriär" || s.statsTitle === "Totalt" || s.statsTitle === "Form";
@@ -38,19 +41,23 @@ export function fingerprint(s: CardSettings): string {
 export async function refreshLiveProfile(playerId: string, force = false): Promise<boolean> {
   napi = await serverCanvas();
   if (!napi) return false;
+  const player = await getPlayer(playerId);
+  if (!player) return false;
   const row = await getCardRow(playerId);
-  if (!row || !row.liveProfile) return false;
-  const settings = settingsWithStats(row.settings as Partial<CardSettings>, await cardStats(playerId, { includeExternal: !!(row.settings as Partial<CardSettings>)?.includeExternal }));
-  const hash = fingerprint(settings);
-  if (!force && row.renderedHash === hash) return false;
+  const saved = (row?.settings ?? null) as Partial<CardSettings> | null;
+  const settings = settingsWithStats(clubCardSettings(player, saved), await cardStats(playerId, { includeExternal: !!saved?.includeExternal }));
+  // Fingeravtrycket sparas med bilden, så att standardkort (utan sparat kort) också hoppas över
+  const hash = fingerprint(settings) + (row ? "" : "-std");
+  if (!force && (await getPlayerPhotoHash(playerId)) === hash) return false;
 
-  const photo = (await napi.loadImage(Buffer.from(row.source, "base64"))) as unknown as HTMLImageElement;
-  const mask = row.mask ? ((await napi.loadImage(Buffer.from(row.mask, "base64"))) as unknown as HTMLImageElement) : null;
+  const photo = row ? ((await napi.loadImage(Buffer.from(row.source, "base64"))) as unknown as HTMLImageElement) : null;
+  const mask = row?.mask ? ((await napi.loadImage(Buffer.from(row.mask, "base64"))) as unknown as HTMLImageElement) : null;
   const canvas = (await renderCard({ settings, photo, mask, scale: 0.64 })) as unknown as import("@napi-rs/canvas").Canvas;
   let jpeg = await canvas.encode("jpeg", 84);
   if (jpeg.length > 140_000) jpeg = await canvas.encode("jpeg", 70);
   await setPlayerPhoto(playerId, jpeg.toString("base64"));
-  await setRenderedHash(playerId, hash);
+  await setPlayerPhotoHash(playerId, hash);
+  if (row) await setRenderedHash(playerId, hash);
   return true;
 }
 
@@ -68,7 +75,7 @@ export async function refreshAllLiveProfiles(): Promise<number> {
   try {
     do {
       again = false;
-      for (const id of await listLiveProfileIds()) {
+      for (const id of (await listPlayers()).filter((p) => p.active !== false).map((p) => p.id)) {
         try {
           if (await refreshLiveProfile(id)) rendered++;
         } catch (err) {

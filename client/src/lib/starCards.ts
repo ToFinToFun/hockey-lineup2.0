@@ -38,7 +38,8 @@ export function starCardSettings(
   /** Match mot motståndare: vårt lag får klubbens märke, motståndarens spelare inget */
   external = false
 ): CardSettings {
-  const base: CardSettings = { ...DEFAULT_SETTINGS, name: c.name, ...(saved ?? {}) };
+  // Namnet är alltid spelarens riktiga (inte det som skrivits på det sparade kortet)
+  const base: CardSettings = { ...DEFAULT_SETTINGS, ...(saved ?? {}), name: c.name, subtitle: undefined };
   // Position och nummer följer matchens uppställning; saknas spelaren där
   // (t.ex. målskytt utanför uppställningen) används det sparade kortet.
   // Kapten (C/A) och övrigt kommer från det sparade kortet.

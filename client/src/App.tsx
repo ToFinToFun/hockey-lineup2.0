@@ -27,6 +27,7 @@ const ActivitiesApp = lazy(() => import("./pages/activities/ActivitiesApp"));
 const MemberApp = lazy(() => import("./pages/member/MemberApp"));
 const MustaschApp = lazy(() => import("./pages/campaign/MustaschApp"));
 const PollsApp = lazy(() => import("./pages/polls/PollsApp"));
+import { useAuth } from "@/hooks/useAuth";
 import InviteRedeem from "./pages/InviteRedeem";
 import { RequireRole } from "./components/auth/RequireRole";
 import { lazy, Suspense, useEffect, type ComponentType } from "react";
@@ -59,7 +60,21 @@ const OpponentLinkRoute = (props: any) => (
 const IceTimePage = guard("admin", IceTimeApp);
 // Behörighet: Admin, eller delar (moduler) via medlemmens behörighet eller en delad länk (Inställningar → Åtkomst)
 const StatsPage = guard(["stats"], StatsApp);
-const CardsPage = guard(["cards"], CardsApp);
+const CardsGuarded = guard(["cards"], CardsApp);
+/** Hockeykort: hela verktyget med behörighet, annars det egna kortet för en inloggad medlem */
+function CardsPage(props: any) {
+  const auth = useAuth();
+  const me = trpc.member.me.useQuery(undefined, { retry: false, staleTime: 60_000 });
+  if (auth.loading || me.isLoading) return <div className="min-h-[100dvh] bg-[#0a0a0a]" />;
+  if (!auth.hasModule("cards") && me.data) {
+    return (
+      <Suspense fallback={<div className="min-h-[100dvh] bg-[#0a0a0a]" />}>
+        <CardsApp own />
+      </Suspense>
+    );
+  }
+  return <CardsGuarded {...props} />;
+}
 const HistoryPage = guard(["matches"], HistoryApp);
 const PlayersPage = guard(["players"], PlayersApp);
 const ReportPage = guard(["report", "matches"], ReportApp);

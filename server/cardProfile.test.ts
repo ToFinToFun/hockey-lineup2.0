@@ -32,4 +32,16 @@ describe.skipIf(!hasDb)("profilkort som följer statistiken", () => {
     expect(await refreshAllLiveProfiles()).toBeGreaterThanOrEqual(1); // statistiken ändrades
     expect(await refreshLiveProfile("lp1")).toBe(false);
   });
+
+  it("klubbens bild har alltid spelarens riktiga namn och nummer, och alla får ett kort", async () => {
+    const { clubCardSettings } = await import("../shared/cardRender");
+    const s = clubCardSettings({ name: "Riktigt Namn", number: "12", position: "C", teamColor: "green", captainRole: "A" }, { skin: "guld", name: "Kungen", number: "99", subtitle: "Bäst", captain: "C" } as never);
+    expect([s.skin, s.name, s.number, s.captain, s.subtitle]).toEqual(["guld", "Riktigt Namn", "12", "A", undefined]);
+    expect(clubCardSettings({ name: "Utan Kort" }, null).blankPhoto).toBe(true);
+    const existing = new Set((await listPlayers()).map((p) => p.id));
+    if (!existing.has("lp2")) await createPlayer({ id: "lp2", name: "Utan Sparat Kort" });
+    expect(await refreshLiveProfile("lp2", true)).toBe(true); // standardkortet
+    expect((await getPlayerPhoto("lp2"))?.image.length).toBeGreaterThan(1000);
+    expect(await refreshLiveProfile("lp2")).toBe(false);
+  });
 });

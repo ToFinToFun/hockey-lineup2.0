@@ -112,7 +112,7 @@ export function PlayerProfileView({ player, all }: { player: Basic; all: Basic[]
       {/* Huvud: bild, namn, form */}
       <div className="flex gap-3 items-start">
         {/* Spelarens hockeykort (sparat eller standardkort i lagets färg) */}
-        <CardThumb playerId={player.id} height={128} fallback={<PlayerPhoto playerId={player.id} width={72} />} />
+        <CardThumb playerId={player.id} height={128} fallback={<PlayerPhoto playerId={player.id} width={72} editable={false} />} />
         <div className="min-w-0 flex-1">
           <p className="text-base font-bold truncate">{player.name}{player.number ? <span className="text-white/40 font-normal"> #{player.number}</span> : null}</p>
           <p className="text-[11px] text-white/45">
