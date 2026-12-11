@@ -333,7 +333,7 @@ function CompareTable({ a, b }: { a: { name: string; p: Profile; pir: Pir | null
     return (
       <tr key={label} className="border-t border-white/5">
         <td className={`py-1 text-right tabular-nums ${better === -1 ? "text-emerald-300 font-semibold" : ""}`}>{fmt(va)}</td>
-        <td className="text-center text-white/40 px-2" title={label in STAT ? STAT[label as StatKey] : undefined}>{label}</td>
+        <td className="text-center text-white/40 px-1 leading-tight" title={label in STAT ? STAT[label as StatKey] : undefined}>{label}</td>
         <td className={`tabular-nums ${better === 1 ? "text-emerald-300 font-semibold" : ""}`}>{fmt(vb)}</td>
       </tr>
     );
@@ -344,12 +344,13 @@ function CompareTable({ a, b }: { a: { name: string; p: Profile; pir: Pir | null
   const against = a.p.opponents.find((m) => m.id === b.id);
   return (
     <div className="mt-2">
-      <table className="w-full text-[11px] text-white/80">
+      {/* Fast tabellayout: får aldrig bli bredare än skärmen (mobil) */}
+      <table className="w-full table-fixed text-[11px] text-white/80">
         <thead>
           <tr className="text-white/60">
-            <th className="text-right font-semibold py-1 truncate max-w-0 w-[40%]">{a.name}</th>
-            <th />
-            <th className="text-left font-semibold truncate max-w-0 w-[40%]">{b.name}</th>
+            <th className="text-right font-semibold py-1 truncate">{a.name}</th>
+            <th className="w-[26%]" />
+            <th className="text-left font-semibold truncate">{b.name}</th>
           </tr>
         </thead>
         <tbody>
@@ -362,9 +363,9 @@ function CompareTable({ a, b }: { a: { name: string; p: Profile; pir: Pir | null
           {a.pir?.outfieldRating != null && b.pir?.outfieldRating != null && row("PIR ute", a.pir.outfieldRating, b.pir.outfieldRating)}
           {a.pir?.goalkeeperRating != null && b.pir?.goalkeeperRating != null && row("PIR målvakt", a.pir.goalkeeperRating, b.pir.goalkeeperRating)}
           <tr className="border-t border-white/5">
-            <td className="py-1"><FormStrip form={a.p.form} size="xs" /></td>
-            <td className="text-center text-white/40 px-2">Form</td>
-            <td><FormStrip form={b.p.form} size="xs" className="justify-start" /></td>
+            <td className="py-1"><FormStrip form={a.p.form} size="xs" className="flex-wrap" /></td>
+            <td className="text-center text-white/40 px-1">Form</td>
+            <td><FormStrip form={b.p.form} size="xs" className="justify-start flex-wrap" /></td>
           </tr>
         </tbody>
       </table>
