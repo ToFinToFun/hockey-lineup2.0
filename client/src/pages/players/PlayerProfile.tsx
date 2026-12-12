@@ -85,13 +85,15 @@ export function PlayerProfileView({ player, all, period: initialPeriod = "season
   const periods = trpc.score.config.getPeriods.useQuery(undefined, { staleTime: 10 * 60_000 });
   const range = periodRange(period, periods.data);
   const ext = { ...(features.opponents && includeExternal ? { includeExternal: true } : {}), ...range };
-  const profile = trpc.players.profile.useQuery({ id: player.id, ...ext });
-  const iceQ = trpc.scoreStats.iceTime.useQuery({ ...ext }, { staleTime: 60_000 });
+  // Säsong/Slutspel/Försäsong kräver datumen – hämta inte (och visa inte Totalt) innan de finns
+  const ready = !["season", "playoff", "preseason"].includes(period) || !!periods.data;
+  const profile = trpc.players.profile.useQuery({ id: player.id, ...ext }, { enabled: ready });
+  const iceQ = trpc.scoreStats.iceTime.useQuery({ ...ext }, { staleTime: 60_000, enabled: ready });
   const ice = iceQ.data?.find((r) => r.id === player.id);
   const pir = trpc.pir.player.useQuery({ id: player.id });
   const [showAllMatches, setShowAllMatches] = useState(false);
   const [compareId, setCompareId] = useState("");
-  const compare = trpc.players.profile.useQuery({ id: compareId, ...ext }, { enabled: !!compareId });
+  const compare = trpc.players.profile.useQuery({ id: compareId, ...ext }, { enabled: !!compareId && ready });
   const comparePir = trpc.pir.player.useQuery({ id: compareId }, { enabled: !!compareId });
   const others = useMemo(() => all.filter((p) => p.id !== player.id).sort((a, b) => a.name.localeCompare(b.name, "sv")), [all, player.id]);
 
@@ -105,8 +107,26 @@ export function PlayerProfileView({ player, all, period: initialPeriod = "season
       ))}
     </div>
   );
-  if (profile.isLoading) return <div className="space-y-3">{periodPicker}<div className="flex justify-center py-8"><Loader2 className="animate-spin text-white/40" /></div></div>;
-  if (profile.error || !profile.data) return <p className="text-xs text-red-300">Profilen kunde inte hämtas: {profile.error?.message}</p>;
+  // Huvud och PIR följer inte perioden (PIR är ett löpande betyg över all historik) – de ligger ovanför periodvalet
+  const head = (
+    <>
+      <div className="flex gap-3 items-start">
+        {/* Spelarens hockeykort (sparat eller standardkort i lagets färg) */}
+        <CardThumb playerId={player.id} height={128} fallback={<PlayerPhoto playerId={player.id} width={72} editable={false} />} />
+        <div className="min-w-0 flex-1">
+          <p className="text-base font-bold truncate">{player.name}{player.number ? <span className="text-white/40 font-normal"> #{player.number}</span> : null}</p>
+          <p className="text-[11px] text-white/45">
+            {positionName(player.position)}
+            {player.teamColor ? ` · ${teamName(player.teamColor === "green" ? "green" : "white")}` : ""}
+          </p>
+        </div>
+      </div>
+      {pir.data && <PirSection pir={pir.data} playerId={player.id} />}
+    </>
+  );
+  if (periods.error && !ready) return <div className="space-y-3">{head}{periodPicker}<p className="text-xs text-red-300">Perioderna kunde inte hämtas</p></div>;
+  if (!ready || profile.isLoading) return <div className="space-y-3">{head}{periodPicker}<div className="flex justify-center py-8"><Loader2 className="animate-spin text-white/40" /></div></div>;
+  if (profile.error || !profile.data) return <div className="space-y-3">{head}<p className="text-xs text-red-300">Profilen kunde inte hämtas: {profile.error?.message}</p></div>;
   const p = profile.data;
   const t = p.totals;
   const points = t.goals + t.assists;
@@ -118,6 +138,7 @@ export function PlayerProfileView({ player, all, period: initialPeriod = "season
 
   return (
     <div className="space-y-3">
+      {head}
       {periodPicker}
       {features.opponents && (
         <button onClick={() => setIncludeExternal((v) => !v)} title="Ta med matcher mot andra lag i siffrorna (PIR räknar bara internmatcher)"
@@ -125,26 +146,15 @@ export function PlayerProfileView({ player, all, period: initialPeriod = "season
           {includeExternal ? "✓ " : ""}Inkl. externa matcher
         </button>
       )}
-      {/* Huvud: bild, namn, form */}
-      <div className="flex gap-3 items-start">
-        {/* Spelarens hockeykort (sparat eller standardkort i lagets färg) */}
-        <CardThumb playerId={player.id} height={128} fallback={<PlayerPhoto playerId={player.id} width={72} editable={false} />} />
-        <div className="min-w-0 flex-1">
-          <p className="text-base font-bold truncate">{player.name}{player.number ? <span className="text-white/40 font-normal"> #{player.number}</span> : null}</p>
-          <p className="text-[11px] text-white/45">
-            {positionName(player.position)}
-            {player.teamColor ? ` · ${teamName(player.teamColor === "green" ? "green" : "white")}` : ""}
-          </p>
-          {p.form ? (
-            <div className="mt-2 space-y-1">
-              <FormStrip form={p.form} className="justify-start" />
-              {p.records.currentStreak && <p className="text-[10px] text-white/40">Just nu: {streakText(p.records.currentStreak)}</p>}
-            </div>
-          ) : (
-            <p className="text-[11px] text-white/30 mt-2 italic">{period === "all" ? "Inga godkända matcher än" : "Inga godkända matcher i perioden"}</p>
-          )}
+      {/* Form i perioden */}
+      {p.form ? (
+        <div className="space-y-1">
+          <FormStrip form={p.form} className="justify-start" />
+          {p.records.currentStreak && <p className="text-[10px] text-white/40">Just nu: {streakText(p.records.currentStreak)}</p>}
         </div>
-      </div>
+      ) : (
+        <p className="text-[11px] text-white/30 italic">{period === "all" ? "Inga godkända matcher än" : "Inga godkända matcher i perioden"}</p>
+      )}
 
       {t.matches > 0 && (
         <>
@@ -156,9 +166,6 @@ export function PlayerProfileView({ player, all, period: initialPeriod = "season
             <Stat label="P" value={points} sub={`${p.records.pointsPerMatch} P/GP`} />
             <Stat label="W%" value={pct(t.wins, t.matches)} sub={wlt(t.wins, t.losses, t.draws)} title="Andel vinster · W-L-T (vinster–förluster–oavgjorda)" />
           </div>
-
-          {/* PIR */}
-          {pir.data && <PirSection pir={pir.data} playerId={player.id} />}
 
           {/* Rekord */}
           <Section title="Rekord">
