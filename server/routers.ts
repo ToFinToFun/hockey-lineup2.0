@@ -31,6 +31,7 @@ import { scoreRouter } from "./routers/score";
 import { scoreStatsRouter } from "./routers/scoreStats";
 import { getAllMatchResults, getConfigValue, setConfigValue, getMatchCacheVersion, refreshMatchCacheVersion } from "./scoreDb";
 import { calculatePIR, DEFAULT_PIR_WEIGHTS, type PirWeights } from "./pir";
+import { listMatchPredictions, saveMatchPrediction } from "./matchPredictions";
 import { analyzePir, sanitizeWeights, type PirAnalysis } from "./pirAnalysis";
 import { pirHistoryAll, type PirHistory } from "./pirHistory";
 import { getRegistryMap, getRegistryVersion, listPlayers } from "./playersDb";
@@ -1585,6 +1586,9 @@ export const appRouter = router({
         return { success: true };
       }),
 
+    /** Sparad vinstchans och utfall per match (styrelsen). */
+    predictions: adminProcedure.query(() => listMatchPredictions()),
+
     /** Träffsäkerhet bakåt i tiden, med förslag på vikter om withSuggestion. */
     analysis: adminProcedure
       .input(z.object({ withSuggestion: z.boolean().default(false) }).optional())
@@ -1697,6 +1701,7 @@ setLiveAutoEndHandler(async (s) => {
     // Laget från Lineup, annars det som sparades under träningen
     lineup: (hasTeam(state) ? state : (await trainingAt(timing.matchStartTime).catch(() => null))?.team ?? state) as never,
   });
+  await saveMatchPrediction(id);
   await setMatchReport(id, { live: { viewers: s.uniqueViewers, hearts: s.hearts, unfinished: true } } as never);
   await unlockLineup().catch(() => undefined);
   return id;

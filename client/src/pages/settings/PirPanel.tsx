@@ -45,12 +45,42 @@ function Metric({ label, value, sub }: { label: string; value: string; sub?: str
   );
 }
 
+type SavedPrediction = { matchId: number; date: Date | string; white: number; green: number; whiteWin: number; backfilled: boolean };
+
+/** Vinstchans före matchen mot resultatet, senaste först. */
+function SavedPredictions({ rows }: { rows: SavedPrediction[] }) {
+  const outcome = (r: SavedPrediction) => (r.white === r.green ? null : (r.whiteWin >= 0.5) === (r.white > r.green));
+  const decided = rows.filter((r) => outcome(r) !== null);
+  return (
+    <details className="text-xs">
+      <summary className="cursor-pointer text-white/60">Per match: {decided.filter((r) => outcome(r)).length} rätt av {decided.length}</summary>
+      <table className="w-full mt-2 tabular-nums text-white/70">
+        <thead><tr className="text-[10px] text-white/40"><th className="text-left font-normal">Datum</th><th className="font-normal">Vita</th><th className="font-normal">Gröna</th><th className="font-normal">Resultat</th><th className="font-normal">Rätt</th></tr></thead>
+        <tbody>
+          {rows.map((r) => {
+            const d = new Date(r.date), ok = outcome(r), white = Math.round(r.whiteWin * 100);
+            return (
+              <tr key={r.matchId} className="border-t border-white/5 text-center">
+                <td className="text-left py-1">{d.getDate()}/{d.getMonth() + 1}{r.backfilled ? " *" : ""}</td>
+                <td>{white} %</td><td>{100 - white} %</td><td>{r.white}–{r.green}</td>
+                <td className={ok === null ? "text-white/40" : ok ? "text-emerald-400" : "text-red-400"}>{ok === null ? "Oavgjort" : ok ? "Ja" : "Nej"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {rows.some((r) => r.backfilled) && <p className="text-[10px] text-white/30 mt-1">* Uträknad i efterhand</p>}
+    </details>
+  );
+}
+
 export function PirPanel() {
   const utils = trpc.useUtils();
   const config = trpc.pir.getConfig.useQuery();
   const analysis = trpc.pir.analysis.useQuery({ withSuggestion: false });
   const [wantSuggestion, setWantSuggestion] = useState(false);
   const suggestion = trpc.pir.analysis.useQuery({ withSuggestion: true }, { enabled: wantSuggestion, staleTime: 60_000 });
+  const predictions = trpc.pir.predictions.useQuery();
   const ratings = trpc.pir.getRatings.useQuery();
   const th = config.data?.thresholds;
 
@@ -192,7 +222,7 @@ export function PirPanel() {
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <Metric label="Rätt vinnare" value={pct(m.hitRate)} sub="avgjorda matcher" />
-              <Metric label="Brier-poäng" value={num(m.brier)} sub="lägre är bättre · 50/50 = 0,250" />
+              <Metric label="Brier-poäng" value={num(m.brier)} sub={`lägre är bättre · 50/50 = ${num(m.evenBrier)}`} />
               <Metric label="Endast lagresultat" value={num(teamOnly?.brier)} sub={`rätt vinnare ${pct(teamOnly?.hitRate)}`} />
               <Metric label="Spelare med historik" value={pct(m.coverage)} sub="i snitt per match" />
             </div>
@@ -212,6 +242,7 @@ export function PirPanel() {
             )}
           </>
         )}
+        {!!predictions.data?.length && <SavedPredictions rows={predictions.data} />}
       </Card>
 
       <Card icon={SlidersHorizontal} title="Vikter">

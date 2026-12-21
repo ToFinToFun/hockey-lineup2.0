@@ -6,6 +6,7 @@
  * matchen. Spelare som redan har ett lag rörs inte. Resultatet sparas i
  * app_config ("fix_team_restore_20260930") och skrivs i serverloggen.
  */
+import { backfillMatchPredictions } from "./matchPredictions";
 import { and, desc, eq, gte, lt } from "drizzle-orm";
 import { getDb } from "./db";
 import { matchPlayers, matchResults } from "../drizzle/schema";
@@ -51,6 +52,10 @@ export async function runOneTimeFixes() {
       if (unknown.length) console.warn(`[PIR] justeringar som inte hittar någon spelare: ${unknown.join(", ")}`);
     })
     .catch((err) => console.error("[engångsrättning] PIR-justeringar:", err));
+  // Vinstchans för matcher som saknar den (gör inget när alla har)
+  await backfillMatchPredictions()
+    .then((n) => { if (n) console.log(`[prognos] ${n} matcher uträknade i efterhand`); })
+    .catch((err) => console.error("[prognos] i efterhand:", err));
   try {
     if (await getConfigValue(FLAG)) return;
     // 29/9 kl 06 till 30/9 kl 06 (svensk tid) – träningen var 22:15

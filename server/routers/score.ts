@@ -1,4 +1,5 @@
 import { goalsOldestFirst, goalsForStorage, winningGoalIndex } from "../../shared/goalOrder";
+import { saveMatchPrediction } from "../matchPredictions";
 import { isTeamAWhite as teamAIsWhite, normalizeTeamKey } from "../../shared/teams";
 import { normalizeGoalType } from "../playerHistory";
 import { appUrl } from "../clubConfig";
@@ -213,7 +214,7 @@ export const scoreRouter = router({
         const training = hasTeam(input.lineup) && timing.location && timing.plannedMinutes
           ? null : await trainingAt(timing.matchStartTime).catch(() => null);
         const lineup = hasTeam(input.lineup) ? input.lineup : training?.team ?? input.lineup ?? null;
-        await saveMatch({
+        const savedId = await saveMatch({
           // Styrelsens matcher godkänns direkt, övriga väntar på granskning.
           reviewStatus,
           reviewedAt: ctx.session?.role === "admin" ? new Date() : null,
@@ -229,6 +230,7 @@ export const scoreRouter = router({
           createdAt: input.createdAt ? new Date(input.createdAt) : undefined,
           lineup,
         });
+        await saveMatchPrediction(savedId);
         scheduleLiveProfileRefresh(); // profilkort med statistik ritas om i bakgrunden
         await unlockLineup().catch(() => undefined); // matchen avslutad – laget låses upp
         // Internmatch avslutad: laget görs om en gång för nästa träning (server/autoLineup.ts)

@@ -20,6 +20,7 @@ vi.mock("@/lib/trpc", () => {
           thresholdDefaults: { minMatchesShow: 3, fullConfidence: 10, newcomerMatches: 10, backtestWarmup: 5, minMatchesForSuggestion: 6 },
           thresholdLimits: { minMatchesShow: [1, 20], fullConfidence: [1, 50], newcomerMatches: [0, 50], backtestWarmup: [1, 30], minMatchesForSuggestion: [3, 50] },
         }) },
+        predictions: { useQuery: () => q([]) },
         analysis: { useQuery: () => q({ current: { metrics: { matches: 20, hitRate: 0.6, brier: 0.22, coverage: 0.8, calibration: [] } }, teamOnly: { brier: 0.24, hitRate: 0.55 } }) },
         getRatings: { useQuery: () => q(ratings) },
         explain: { useQuery: () => q({ playerKey: "p1", rating: 1060, teamOnlyRating: 1030, individual: 30, adjustment: 0,

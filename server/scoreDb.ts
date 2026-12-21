@@ -10,7 +10,7 @@ import { getDb, tableChecksum } from "./db";
 import { getRegistryMap, onRegistryChange, onPlayersRenamed, labelOf, normalizeName } from "./playersDb";
 import { findGoalLinks, type GoalLink, type Rename } from "./goalLinking";
 import {
-  matchResults, matchPlayers, matchGoals, appConfig,
+  matchResults, matchPlayers, matchPredictions, matchGoals, appConfig,
   type MatchRow, type MatchResult, type PlayerRow,
 } from "../drizzle/schema";
 
@@ -448,6 +448,7 @@ export async function deleteMultipleMatchResults(ids: number[]) {
   await db.transaction(async (tx) => {
     await tx.delete(matchGoals).where(inArray(matchGoals.matchId, ids));
     await tx.delete(matchPlayers).where(inArray(matchPlayers.matchId, ids));
+    await tx.delete(matchPredictions).where(inArray(matchPredictions.matchId, ids));
     await tx.delete(matchResults).where(inArray(matchResults.id, ids));
   });
   invalidateMatches();

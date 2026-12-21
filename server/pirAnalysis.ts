@@ -5,7 +5,7 @@
  * Mått:
  *  - Rätt vinnare: andel avgjorda matcher där laget med högst chans vann.
  *  - Brier-poäng: medelkvadratfelet mellan chans och utfall (lägre = bättre).
- *    Att alltid gissa 50/50 ger 0,25 – PIR måste slå det för att tillföra något.
+ *    Att alltid gissa 50/50 ger evenBrier (0,25 utan oavgjorda) – PIR måste slå det för att tillföra något.
  *
  * Förslag tas fram genom att prova vikter en i taget (koordinatsökning) och
  * behålla det som ger lägst Brier-poäng. Med lite data är skillnaderna ofta
@@ -32,6 +32,8 @@ export interface PirMetrics {
   hitRate: number | null;
   /** Brier-poäng, lägre är bättre. 50/50-gissning = 0,25. */
   brier: number | null;
+  /** Vad en ren 50/50-gissning hade fått på samma matcher (oavgjort ger 0, därför ofta under 0,25). */
+  evenBrier: number | null;
   /** Genomsnittlig andel spelare med historik. */
   coverage: number | null;
   /** Kalibrering: hur ofta favoriten vann per sannolikhetsintervall. */
@@ -39,10 +41,11 @@ export interface PirMetrics {
 }
 
 export function metricsFrom(points: BacktestPoint[]): PirMetrics {
-  if (points.length === 0) return { matches: 0, hitRate: null, brier: null, coverage: null, calibration: [] };
+  if (points.length === 0) return { matches: 0, hitRate: null, brier: null, evenBrier: null, coverage: null, calibration: [] };
   const decided = points.filter((p) => p.outcome !== 0.5);
   const hits = decided.filter((p) => (p.pWhite >= 0.5 ? 1 : 0) === p.outcome).length;
   const brier = points.reduce((s, p) => s + (p.pWhite - p.outcome) ** 2, 0) / points.length;
+  const evenBrier = points.reduce((s, p) => s + (0.5 - p.outcome) ** 2, 0) / points.length;
   const coverage = points.reduce((s, p) => s + p.coverage, 0) / points.length;
 
   // Kalibrering från favoritens perspektiv (50–60 %, 60–70 % …).
@@ -60,7 +63,7 @@ export function metricsFrom(points: BacktestPoint[]): PirMetrics {
     };
   });
 
-  return { matches: points.length, hitRate: decided.length ? hits / decided.length : null, brier, coverage, calibration };
+  return { matches: points.length, hitRate: decided.length ? hits / decided.length : null, brier, evenBrier, coverage, calibration };
 }
 
 /** Minsta antal förutsagda matcher för att ta fram förslag (Inställningar → PIR, standard 6). */

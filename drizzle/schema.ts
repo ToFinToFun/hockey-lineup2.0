@@ -1,4 +1,4 @@
-import { int, json, mysqlEnum, mysqlTable, text, mediumtext, timestamp, varchar, boolean, bigint, index, uniqueIndex } from "drizzle-orm/mysql-core";
+import { int, json, mysqlEnum, mysqlTable, text, mediumtext, timestamp, varchar, boolean, bigint, index, uniqueIndex, double } from "drizzle-orm/mysql-core";
 
 // ─── Lineup State ────────────────────────────────────────────────────────────
 // Single-row table holding the current lineup state (replaces Firebase /lineup node)
@@ -168,6 +168,21 @@ export const matchPlayers = mysqlTable("match_players", {
   index("match_players_match_idx").on(t.matchId),
   index("match_players_player_idx").on(t.playerId),
 ]);
+
+/**
+ * Vinstchansen före matchen (PIR), en rad per internmatch. Egen tabell – bara
+ * styrelsen ser den, och matchraderna läses av fler. Skrivs aldrig över.
+ */
+export const matchPredictions = mysqlTable("match_predictions", {
+  matchId: int("matchId").primaryKey(),
+  /** Vitas vinstchans, 0–1 (Gröna = resten) */
+  whiteWin: double("whiteWin").notNull(),
+  /** Andel spelare med tillräckligt med matcher, 0–1 */
+  coverage: double("coverage").notNull(),
+  /** true = uträknad i efterhand, bara med matcher som spelats före */
+  backfilled: boolean("backfilled").default(false).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
 
 export const matchGoals = mysqlTable("match_goals", {
   id: int("id").autoincrement().primaryKey(),
