@@ -247,7 +247,7 @@ export function PirPanel() {
       {!!predictions.data?.length && (
         <Card icon={Target} title="Matchprognos">
           <p className="text-white/50 text-xs">
-            Väntade mål per lag = spelarnas mål och assist per speltid × speltiden i matchen. En assist räknas som 0,3 mål. Målvakten räknas lätt, och en tom plats som en genomsnittlig målvakt.
+            Spelarnas poäng per speltid × speltiden i matchen, lag mot lag. Målvakten räknas lätt, och en tom plats som en genomsnittlig målvakt.
           </p>
           <SavedPredictions rows={predictions.data} />
         </Card>

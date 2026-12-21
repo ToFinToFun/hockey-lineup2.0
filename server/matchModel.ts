@@ -2,7 +2,7 @@
  * Matchprognosen: väntade mål per lag, och därifrån vinstchansen.
  *
  *   Lagets väntade mål = summan av varje utespelares takt × speltid
- *   Takt = (mål + 0,3 × assist) per hel match på isen, för positionen spelaren har
+ *   Takt = poäng (mål + assist) per hel match på isen, omräknat till mål
  *   Målvakten: insläppta mål jämfört med snittet, med liten vikt
  *   Vinstchans = hur ofta skillnaden i väntade mål räcker, med normal slump i en match
  *
@@ -12,6 +12,8 @@
  *
  * Talen nedan är valda efter test på hösten 2026 (24 matcher). RATE_PRIOR är
  * säkrast: den ger bäst träff på hur många mål spelarna gör (545 spelarmatcher).
+ * Poäng gav bättre prognos än bara mål. Matchens längd räknas inte: 45-minuters-
+ * matcherna har nästan lika många mål som de på 60.
  */
 import { iceTimeBySlot, slotKind } from "../shared/iceTime";
 import { isTeamAWhite } from "../shared/teams";
@@ -20,7 +22,7 @@ import { isTeamAWhite } from "../shared/teams";
 export const MODEL_VERSION = 2;
 
 /** En assist jämfört med ett mål */
-const ASSIST = 0.3;
+const ASSIST = 1;
 /** Så många hela matcher på isen väger positionens snitt i en spelares takt */
 const RATE_PRIOR = 2;
 /** Samma sak för målvaktens insläppta mål */
@@ -28,7 +30,7 @@ const GOALIE_PRIOR = 8;
 /** Hur mycket målvaktens avvikelse från snittet räknas */
 const GOALIE_WEIGHT = 0.25;
 /** Slumpen i en matchs målskillnad (standardavvikelse i mål) */
-const SPREAD = 4;
+const SPREAD = 5;
 
 type Slots = Record<string, { id?: string } | null | undefined>;
 export interface ModelMatch {
