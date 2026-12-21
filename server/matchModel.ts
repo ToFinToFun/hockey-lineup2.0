@@ -5,8 +5,8 @@
  *   Takt = poäng (mål + assist) per hel match på isen, omräknat till mål
  *   Backarna: hur många mål motståndarna gjort mot väntat när backen är på isen,
  *     jämfört med det egna lagets snitt, med liten vikt
- *   Speltid: ingen center spelar mer än halva matchen, och tid utöver spelarens
- *     vanliga ger mindre (trötthet, framåt och bakåt). Ett antagande: inget lag
+ *   Speltid: samma uträkning som i Lineup (shared/iceTime). Tid utöver spelarens
+ *     vanliga ger inga fler poäng, och laget släpper in lite mer (trötthet). Ett antagande: inget lag
  *     har varit mer än en utespelare kort, så matcherna kan inte visa det.
  *   Målvakten: insläppta mål jämfört med snittet, med liten vikt
  *   Vinstchans = hur ofta skillnaden i väntade mål räcker, med normal slump i en match
@@ -17,8 +17,7 @@
  *
  * Talen nedan är valda efter test på hösten 2026 (24 matcher). RATE_PRIOR är
  * säkrast: den ger bäst träff på hur många mål spelarna gör (545 spelarmatcher).
- * Poäng gav bättre prognos än bara mål. Skillnaden mellan lagen räknas till
- * POINTS_WEIGHT: när en toppspelare är borta gör lagkamraterna en del av målen ändå.
+ * Poäng gav bättre prognos än bara mål.
  * Backarnas siffra gav inte bättre träff än (den upprepar sig dåligt mellan
  * matcherna), därför den låga vikten. Matchens längd räknas inte: 45-minuters-
  * matcherna har nästan lika många mål som de på 60.
@@ -37,16 +36,10 @@ const RATE_PRIOR = 2;
 const GOALIE_PRIOR = 8;
 /** Hur mycket målvaktens avvikelse från snittet räknas */
 const GOALIE_WEIGHT = 0.25;
-/** Hur stor del av skillnaden i lagens poängproduktion som räknas */
-const POINTS_WEIGHT = 0.6;
 /** Så många hela matcher på isen väger lagets snitt i en backs siffra */
 const DEFENSE_PRIOR = 4;
 /** Hur mycket backens avvikelse från lagets snitt räknas */
 const DEFENSE_WEIGHT = 0.25;
-/** En center spelar högst så stor del av matchen (30 av 60 min); saknas centrar går forwards in */
-const MAX_CENTER_SHARE = 0.5;
-/** Speltid utöver det vanliga ger bara så stor del av de vanliga poängen (trötta spelare) */
-const EXTRA_TIME = 0.5;
 /** Slumpen i en matchs målskillnad (standardavvikelse i mål) */
 const SPREAD = 5;
 
@@ -70,14 +63,6 @@ function onIce(slots: Slots, teamAName?: string | null): OnIce[] | null {
     const filled = Object.keys(slots).filter((s) => slots[s]?.id && slotKind(s)?.team === team);
     if (!filled.length) return null;
     const share = iceTimeBySlot(filled, 1);
-    const centers = filled.filter((s) => slotKind(s)!.pos === "C");
-    const wings = filled.filter((s) => slotKind(s)!.pos === "F");
-    // Fler än fem forwards och centrar: annars delar alla redan lika på tiden
-    if (centers.length + wings.length > 5) {
-      const over = centers.reduce((sum, s) => sum + Math.max(0, (share.get(s) ?? 0) - MAX_CENTER_SHARE), 0);
-      for (const s of centers) share.set(s, Math.min(MAX_CENTER_SHARE, share.get(s) ?? 0));
-      for (const s of wings) share.set(s, (share.get(s) ?? 0) + over / wings.length);
-    }
     for (const s of filled) {
       const pos = slotKind(s)!.pos;
       out.push({ id: slots[s]!.id!, white: (team === "a") === aWhite, pos: pos === "C" ? "F" : pos, share: share.get(s) ?? 0 });
@@ -159,10 +144,8 @@ export function trainMatchModel(matches: ModelMatch[], opts: { minMatches: numbe
   }
   if (used < Math.max(1, opts.minMatches)) return null;
   const toGoals = value > 0 ? goals / value : 1; // assistpoängen räknas om så att summan blir mål
-  const effective = (p: OnIce) => {
-    const normal = usual.get(p.id, p.share);
-    return p.share <= normal ? p.share : normal + EXTRA_TIME * (p.share - normal);
-  };
+  /** Speltid som ger poäng: den som spelar mer än vanligt gör inte fler poäng för det */
+  const effective = (p: OnIce) => Math.min(p.share, usual.get(p.id, p.share));
   /** Lagens väntade mål utifrån spelarnas poäng per speltid */
   const scoring = (ice: OnIce[]) => {
     const sum = { white: 0, green: 0 };
@@ -188,10 +171,7 @@ export function trainMatchModel(matches: ModelMatch[], opts: { minMatches: numbe
     predict(slots, teamAName) {
       const ice = onIce(slots, teamAName);
       if (!ice) return null;
-      const base = scoring(ice);
-      const middle = (base.white + base.green) / 2;
-      let white = middle + POINTS_WEIGHT * (base.white - middle);
-      let green = middle + POINTS_WEIGHT * (base.green - middle);
+      let { white, green } = scoring(ice);
       // Ett lag som är kort om folk blir trött och försvarar sämre (fem utespelare på isen)
       const tired = (w: boolean) => ice.reduce((sum, p) => sum + (p.white === w && p.pos !== "MV" ? p.share - effective(p) : 0), 0) / 5;
       const [tiredWhite, tiredGreen] = [tired(true), tired(false)];
