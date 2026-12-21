@@ -7,6 +7,11 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.34.0 – 2026-12-21
+
+- **Matchprognosen omgjord:** räknar på spelarnas poäng per speltid × speltiden i matchen, lag mot lag. Byter en poängstark spelare lag ändras chansen tydligt, och Vita har inget fast övertag längre. Målvakten räknas lätt, och en tom målvaktsplats som en genomsnittlig målvakt.
+- **Tidigare matcher** räknas om med den nya uträkningen. Väntade mål per lag finns i listan under Inställningar → PIR → Matchprognos.
+
 ## 3.33.0 – 2026-12-21
 
 - **Ny matchprognos i Lineup:** räknar med lagets nivå, vilka som spelar, position, speltid och målvakten för hela matchen. Ersätter snittet av spelarnas PIR.
