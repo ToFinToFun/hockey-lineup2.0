@@ -7,6 +7,12 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.33.0 – 2026-12-21
+
+- **Ny matchprognos i Lineup:** räknar med lagets nivå, vilka som spelar, position, speltid och målvakten för hela matchen. Ersätter snittet av spelarnas PIR.
+- **Prognosen sparas per match** och visas mot resultatet under Inställningar → PIR → Matchprognos (bara styrelsen). Äldre matcher räknas ut i efterhand, bara med det som spelats före dem.
+- **Träffsäkerhet för PIR:** jämförelsen med 50/50 tar hänsyn till oavgjorda matcher.
+
 ## 3.32.1 – 2026-12-15
 
 - **Spelarprofilen:** PIR ligger ovanför periodvalet och syns alltid (det är ett löpande betyg, inte per period). Profilen visar aldrig Totalt medan periodens datum hämtas.
