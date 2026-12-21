@@ -5,6 +5,9 @@
  *   Takt = poäng (mål + assist) per hel match på isen, omräknat till mål
  *   Backarna: hur många mål motståndarna gjort mot väntat när backen är på isen,
  *     jämfört med det egna lagets snitt, med liten vikt
+ *   Speltid: ingen center spelar mer än halva matchen, och tid utöver spelarens
+ *     vanliga ger mindre (trötthet, framåt och bakåt). Ett antagande: inget lag
+ *     har varit mer än en utespelare kort, så matcherna kan inte visa det.
  *   Målvakten: insläppta mål jämfört med snittet, med liten vikt
  *   Vinstchans = hur ofta skillnaden i väntade mål räcker, med normal slump i en match
  *
@@ -40,6 +43,10 @@ const POINTS_WEIGHT = 0.6;
 const DEFENSE_PRIOR = 4;
 /** Hur mycket backens avvikelse från lagets snitt räknas */
 const DEFENSE_WEIGHT = 0.25;
+/** En center spelar högst så stor del av matchen (30 av 60 min); saknas centrar går forwards in */
+const MAX_CENTER_SHARE = 0.5;
+/** Speltid utöver det vanliga ger bara så stor del av de vanliga poängen (trötta spelare) */
+const EXTRA_TIME = 0.5;
 /** Slumpen i en matchs målskillnad (standardavvikelse i mål) */
 const SPREAD = 5;
 
@@ -63,6 +70,14 @@ function onIce(slots: Slots, teamAName?: string | null): OnIce[] | null {
     const filled = Object.keys(slots).filter((s) => slots[s]?.id && slotKind(s)?.team === team);
     if (!filled.length) return null;
     const share = iceTimeBySlot(filled, 1);
+    const centers = filled.filter((s) => slotKind(s)!.pos === "C");
+    const wings = filled.filter((s) => slotKind(s)!.pos === "F");
+    // Fler än fem forwards och centrar: annars delar alla redan lika på tiden
+    if (centers.length + wings.length > 5) {
+      const over = centers.reduce((sum, s) => sum + Math.max(0, (share.get(s) ?? 0) - MAX_CENTER_SHARE), 0);
+      for (const s of centers) share.set(s, Math.min(MAX_CENTER_SHARE, share.get(s) ?? 0));
+      for (const s of wings) share.set(s, (share.get(s) ?? 0) + over / wings.length);
+    }
     for (const s of filled) {
       const pos = slotKind(s)!.pos;
       out.push({ id: slots[s]!.id!, white: (team === "a") === aWhite, pos: pos === "C" ? "F" : pos, share: share.get(s) ?? 0 });
@@ -112,6 +127,7 @@ export function trainMatchModel(matches: ModelMatch[], opts: { minMatches: numbe
   const position = new Rate();
   const goalie = new Rate();
   const played = new Map<string, number>();
+  const usual = new Rate(); // vanlig andel av matchen på isen
   const iceByMatch: Array<{ m: ModelMatch; ice: OnIce[] }> = [];
   let used = 0, goals = 0, value = 0;
   for (const m of matches) {
@@ -135,6 +151,7 @@ export function trainMatchModel(matches: ModelMatch[], opts: { minMatches: numbe
         goalie.add(p.id, conceded, p.share);
         goalie.add("*", conceded, p.share);
       } else {
+        usual.add(p.id, p.share, 1);
         player.add(p.id, points.get(p.id) ?? 0, p.share);
         position.add(p.pos, points.get(p.id) ?? 0, p.share);
       }
@@ -142,10 +159,14 @@ export function trainMatchModel(matches: ModelMatch[], opts: { minMatches: numbe
   }
   if (used < Math.max(1, opts.minMatches)) return null;
   const toGoals = value > 0 ? goals / value : 1; // assistpoängen räknas om så att summan blir mål
+  const effective = (p: OnIce) => {
+    const normal = usual.get(p.id, p.share);
+    return p.share <= normal ? p.share : normal + EXTRA_TIME * (p.share - normal);
+  };
   /** Lagens väntade mål utifrån spelarnas poäng per speltid */
   const scoring = (ice: OnIce[]) => {
     const sum = { white: 0, green: 0 };
-    for (const p of ice) if (p.pos !== "MV") sum[p.white ? "white" : "green"] += p.share * player.get(p.id, position.get(p.pos), RATE_PRIOR) * toGoals;
+    for (const p of ice) if (p.pos !== "MV") sum[p.white ? "white" : "green"] += effective(p) * player.get(p.id, position.get(p.pos), RATE_PRIOR) * toGoals;
     return sum;
   };
 
@@ -171,6 +192,11 @@ export function trainMatchModel(matches: ModelMatch[], opts: { minMatches: numbe
       const middle = (base.white + base.green) / 2;
       let white = middle + POINTS_WEIGHT * (base.white - middle);
       let green = middle + POINTS_WEIGHT * (base.green - middle);
+      // Ett lag som är kort om folk blir trött och försvarar sämre (fem utespelare på isen)
+      const tired = (w: boolean) => ice.reduce((sum, p) => sum + (p.white === w && p.pos !== "MV" ? p.share - effective(p) : 0), 0) / 5;
+      const [tiredWhite, tiredGreen] = [tired(true), tired(false)];
+      white *= 1 + tiredGreen;
+      green *= 1 + tiredWhite;
       for (const p of ice) {
         if (p.pos === "MV") {
           const average = goalie.get("*");

@@ -54,6 +54,25 @@ describe("Matchprognosen", () => {
     expect(goalsWith("a1")).toBeLessThan(goalsWith("a9"));
   });
 
+  it("att bara tappa skytten är sämre än att få en vanlig center tillbaka", () => {
+    const row = (t: "a" | "b", n: number, c: string) => ({ [`team-${t}-fwd-${n}-c`]: { id: c }, [`team-${t}-fwd-${n}-lw`]: { id: `${t}l${n}` }, [`team-${t}-fwd-${n}-rw`]: { id: `${t}r${n}` } });
+    const backs = (t: "a" | "b") => ({ [`team-${t}-def-1-1`]: { id: `${t}d1` }, [`team-${t}-def-1-2`]: { id: `${t}d2` } });
+    const lines = (a1: string, b1: string) => ({ ...backs("a"), ...backs("b"), ...row("a", 1, a1), ...row("a", 2, "ac2"), ...row("b", 1, b1), ...row("b", 2, "bc2") });
+    const ids = [...new Set(Object.values(lines("star", "bc1")).map((p) => p.id))].filter((id) => id !== "star");
+    const m = trainMatchModel(season.map((x) => ({ ...x, slots: lines("star", "bc1"), goals: [...goals("star", 4), ...ids.flatMap((id) => goals(id, 1))] })), opts)!;
+    const chance = (s: Parameters<typeof m.predict>[0]) => m.predict(s, "VITA")!.whiteWin;
+    const moved: Record<string, { id: string }> = { ...lines("star", "bc1"), "team-b-fwd-3-c": { id: "star" } };
+    delete moved["team-a-fwd-1-c"];
+    const now = chance(lines("star", "bc1")), swapped = chance(lines("bc1", "star"));
+    expect(swapped).toBeLessThan(now);
+    expect(chance(moved)).toBeLessThan(now - 0.05);
+    // Samma lag utan skytten: en ersättare ska alltid vara bättre än ingen
+    const alone: Record<string, { id: string }> = { ...lines("bc1", "ny") };
+    const replaced = chance(alone);
+    delete alone["team-a-fwd-1-c"];
+    expect(chance(alone)).toBeLessThan(replaced);
+  });
+
   it("tom målvaktsplats räknas som en genomsnittlig målvakt", () => {
     const empty = win({ ...team("a", A, null), ...team("b", B) });
     expect(empty).toBeCloseTo(win({ ...team("a", A, "ny"), ...team("b", B) }), 10);
