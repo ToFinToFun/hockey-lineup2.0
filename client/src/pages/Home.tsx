@@ -565,7 +565,8 @@ function LineupBoard({ matchEditId }: { matchEditId: number | null }) {
   // Etiketten räknas om varje minut ("idag 15:05" blir "igår 15:05" vid midnatt)
   const [, setTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 60_000); return () => clearInterval(t); }, []);
-  const lastChangedLabel = changedAt ? formatChanged(changedAt) : null;
+  const changedBy = lastChanged.data?.changedBy;
+  const lastChangedLabel = changedAt ? `${formatChanged(changedAt)}${changedBy ? ` av ${changedBy}` : ""}` : null;
   const sseConnected: boolean | null = sync.status === "live" ? true : sync.status === "connecting" ? null : false;
 
   // Hämta PIR-inställningar, positionshistorik och PIR-värden (bara för visning).

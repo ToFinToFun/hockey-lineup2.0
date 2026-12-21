@@ -4,6 +4,14 @@ import type { Player } from "@/lib/players";
 import { trpc } from "@/lib/trpc";
 import { isTeamAWhite } from "@shared/teams";
 
+/** Vad procenten betyder i ord. 63 % är en liten fördel, inte "63 % bättre". */
+export function predictionText(a: number, teamAName: string, teamBName: string): string {
+  const top = Math.max(a, 100 - a);
+  if (top < 55) return "Jämnt";
+  const level = top < 65 ? "Liten fördel" : top < 75 ? "Fördel" : "Stor fördel";
+  return `${level} ${a > 50 ? teamAName : teamBName}`;
+}
+
 /** Experimentell vinstchans per lag (styrelsen). Räknas på servern: server/matchModel.ts. */
 export function MatchPredictionBar({ lineup, teamAName, teamBName, dark }: {
   lineup: Record<string, Player>;
@@ -29,10 +37,10 @@ export function MatchPredictionBar({ lineup, teamAName, teamBName, dark }: {
   const conf = Math.round(p.coverage * 100);
   return (
     <div className={`mx-auto w-full max-w-3xl px-3 py-2 ${dark ? "text-white/70" : "text-gray-700"}`}>
-      <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider mb-1">
-        <span>{teamAName} {a}%</span>
-        <span className={dark ? "text-white/35" : "text-gray-400"}>Prediktion</span>
-        <span>{b}% {teamBName}</span>
+      <div className="flex items-baseline justify-between mb-1">
+        <span className={`text-[10px] ${dark ? "text-white/45" : "text-gray-500"}`}>{a}%</span>
+        <span className="text-xs font-semibold">{predictionText(a, teamAName, teamBName)}</span>
+        <span className={`text-[10px] ${dark ? "text-white/45" : "text-gray-500"}`}>{b}%</span>
       </div>
       <div className={`h-1.5 rounded-full overflow-hidden flex ${dark ? "bg-white/10" : "bg-gray-200"}`}>
         <div className="bg-white/80" style={{ width: `${a}%` }} />

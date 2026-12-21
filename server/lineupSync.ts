@@ -43,6 +43,8 @@ let doc: LineupDoc | null = null;
 let version = 0;
 /** När en spelare senast placerades/flyttades/togs ur laget eller tillkom i truppen. */
 let lineupChangedAt: Date | null = null;
+/** Vem som gjorde den ändringen (medlemmens namn, "Styrelsen", länkens namn …). */
+let lineupChangedBy: string | null = null;
 const recentPatchIds: string[] = [];
 let queue: Promise<unknown> = Promise.resolve();
 let knownChecksum: string | null = null;
@@ -113,7 +115,7 @@ function dehydrate(d: LineupDoc): Stored {
   return { setup: normalizeSetup(d.setup), slots, attendance, teamAName: d.teamAName, teamBName: d.teamBName, teamAConfig: d.teamAConfig, teamBConfig: d.teamBConfig };
 }
 
-async function readStored(): Promise<{ stored: Stored; version: number; changedAt: Date | null }> {
+async function readStored(): Promise<{ stored: Stored; version: number; changedAt: Date | null; changedBy: string | null }> {
   const db = await getDb();
   const row = db ? (await db.select().from(lineupState).where(eq(lineupState.id, STATE_ROW_ID)).limit(1))[0] : undefined;
   const base = emptyDoc();
@@ -121,6 +123,7 @@ async function readStored(): Promise<{ stored: Stored; version: number; changedA
     version: row?.version ?? 0,
     // Saknas tidpunkten (t.ex. inget placerats sedan kolumnen kom) används senaste sparningen
     changedAt: row?.lineupChangedAt ?? row?.updatedAt ?? null,
+    changedBy: row?.lineupChangedBy ?? null,
     stored: {
       setup: normalizeSetup(row?.matchSetup as Partial<MatchSetup> | null),
       slots: (row?.slots as Stored["slots"]) ?? {},
@@ -137,7 +140,7 @@ async function persist(s: Stored, nextVersion: number): Promise<void> {
   const db = await getDb();
   if (!db) return;
   const { setup, ...rest } = s;
-  const values = { ...rest, matchSetup: setup, version: nextVersion, lineupChangedAt };
+  const values = { ...rest, matchSetup: setup, version: nextVersion, lineupChangedAt, lineupChangedBy };
   await db.insert(lineupState).values({ id: STATE_ROW_ID, ...values }).onDuplicateKeyUpdate({ set: values });
   knownChecksum = await tableChecksum("lineup_state");
 }
@@ -149,6 +152,7 @@ async function load(): Promise<void> {
   stored = r.stored;
   version = r.version;
   lineupChangedAt = r.changedAt;
+  lineupChangedBy = r.changedBy;
   doc = hydrate(stored, await getRegistryMap(), await getOpponentPlayerMap());
   lastExternalCheck = Date.now();
   startWatcher();
@@ -162,6 +166,7 @@ async function rebuild(reason: string, reread: boolean): Promise<void> {
     stored = r.stored;
     version = Math.max(version, r.version);
     lineupChangedAt = r.changedAt;
+    lineupChangedBy = r.changedBy;
   }
   doc = hydrate(stored!, await getRegistryMap(), await getOpponentPlayerMap());
   version += 1;
@@ -221,7 +226,7 @@ export interface PatchResult {
 const REGISTRY_FIELDS = ["name", "number", "position", "teamColor", "captainRole"] as const;
 
 /** Tillämpar en patch, sparar och skickar den till alla enheter. */
-export function applyLineupPatch(patchId: string, ops: LineupOp[], clientId?: string): Promise<PatchResult> {
+export function applyLineupPatch(patchId: string, ops: LineupOp[], clientId?: string, by?: string | null): Promise<PatchResult> {
   return serialize(async () => {
     await load();
     await checkExternalChange();
@@ -295,7 +300,10 @@ export function applyLineupPatch(patchId: string, ops: LineupOp[], clientId?: st
       (o.t === "slot" && (before.lineup[o.slot]?.id ?? null) !== (o.player?.id ?? null)) ||
       (o.t === "rosterUpsert" && !beforeIds.has(o.player.id))
     );
-    if (lineupTouched) lineupChangedAt = new Date();
+    if (lineupTouched) {
+      lineupChangedAt = new Date();
+      lineupChangedBy = by?.slice(0, 120) || null;
+    }
 
     const nextStored = dehydrate(next);
     const nextVersion = version + 1;
@@ -312,6 +320,14 @@ export function applyLineupPatch(patchId: string, ops: LineupOp[], clientId?: st
 }
 
 /** När uppställningen senast ändrades (spelare placerade/flyttade/nya). */
+export function getLineupChanged(): Promise<{ at: Date | null; by: string | null }> {
+  return serialize(async () => {
+    await load();
+    await checkExternalChange();
+    return { at: lineupChangedAt, by: lineupChangedBy };
+  });
+}
+
 export function getLineupChangedAt(): Promise<Date | null> {
   return serialize(async () => {
     await load();

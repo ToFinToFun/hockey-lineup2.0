@@ -38,7 +38,8 @@ import { getRegistryMap, getRegistryVersion, listPlayers } from "./playersDb";
 import { addEntry, allEntries, campaignDates, campaignOpen, campaignTheme, deleteEntry, myEntries, CAMPAIGN_LIMITS } from "./campaignEntries";
 import { themeLogoPath } from "../shared/campaign";
 import { castVote, deletePoll, listPolls, openPollsSummary, removeVote, savePoll, setPollClosed, POLL_LIMITS } from "./polls";
-import { getLineupSnapshot, applyLineupPatch, getLineupChangedAt } from "./lineupSync";
+import { changedByName } from "./changedBy";
+import { getLineupSnapshot, applyLineupPatch, getLineupChanged } from "./lineupSync";
 import { readLastPublished, writeLastPublished, type PublishedNews } from "./newsState";
 import { getAutoNewsConfig, setAutoNewsConfig, getAutoNewsStatus } from "./autoNews";
 import { getAutoLineupConfig, setAutoLineupConfig, getAutoLineupState } from "./autoLineup";
@@ -1177,8 +1178,8 @@ export const appRouter = router({
           ops: z.array(lineupOpSchema).min(1).max(500),
         })
       )
-      .mutation(async ({ input }) => {
-        return applyLineupPatch(input.id, input.ops as LineupOp[], input.clientId);
+      .mutation(async ({ ctx, input }) => {
+        return applyLineupPatch(input.id, input.ops as LineupOp[], input.clientId, await changedByName(ctx.session, ctx.member));
       }),
 
 
@@ -1299,7 +1300,10 @@ export const appRouter = router({
         return { success: true };
       }),
 
-    lastChanged: lineupProcedure.query(async () => ({ changedAt: (await getLineupChangedAt())?.toISOString() ?? null })),
+    lastChanged: lineupProcedure.query(async () => {
+      const { at, by } = await getLineupChanged();
+      return { changedAt: at?.toISOString() ?? null, changedBy: by };
+    }),
 
     positionHistory: lineupProcedure.query(async () => {
       const allMatches = await getAllMatchResults();

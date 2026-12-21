@@ -194,7 +194,7 @@ export async function setLinkList(token: string, ids: number[] | null) {
       for (const k of Object.keys(live.lineup)) if (k.startsWith("team-b-")) ops.push({ t: "slot", slot: k, player: null });
     }
     ops.push({ t: "field", key: "setup", value: { ...live.setup, oppList: clean } });
-    await applyLineupPatch(`opplink-list-${token.slice(0, 6)}-${Date.now()}`, ops);
+    await applyLineupPatch(`opplink-list-${token.slice(0, 6)}-${Date.now()}`, ops, undefined, o.name);
   }
 }
 
@@ -227,7 +227,7 @@ export async function setLinkSlot(token: string, slot: string, playerId: number 
     await applyLineupPatch(`opplink-${token.slice(0, 6)}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, [{
       t: "slot", slot,
       player: player ? { id: opponentPlayerId(player.id), name: player.name, number: player.number ?? "", position: (player.position || "F") as never, isOpponent: true } : null,
-    }]);
+    }], undefined, o.name);
   }
 }
 

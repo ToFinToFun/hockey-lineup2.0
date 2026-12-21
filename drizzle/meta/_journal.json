@@ -351,6 +351,13 @@
       "when": 1797860220961,
       "tag": "0049_prediction_goals",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "5",
+      "when": 1797862737904,
+      "tag": "0050_lineup_changed_by",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,8 @@
  *
  *   Lagets väntade mål = summan av varje utespelares takt × speltid
  *   Takt = poäng (mål + assist) per hel match på isen, omräknat till mål
+ *   Backarna: hur många mål motståndarna gjort mot väntat när backen är på isen,
+ *     jämfört med det egna lagets snitt, med liten vikt
  *   Målvakten: insläppta mål jämfört med snittet, med liten vikt
  *   Vinstchans = hur ofta skillnaden i väntade mål räcker, med normal slump i en match
  *
@@ -12,14 +14,17 @@
  *
  * Talen nedan är valda efter test på hösten 2026 (24 matcher). RATE_PRIOR är
  * säkrast: den ger bäst träff på hur många mål spelarna gör (545 spelarmatcher).
- * Poäng gav bättre prognos än bara mål. Matchens längd räknas inte: 45-minuters-
+ * Poäng gav bättre prognos än bara mål. Skillnaden mellan lagen räknas till
+ * POINTS_WEIGHT: när en toppspelare är borta gör lagkamraterna en del av målen ändå.
+ * Backarnas siffra gav inte bättre träff än (den upprepar sig dåligt mellan
+ * matcherna), därför den låga vikten. Matchens längd räknas inte: 45-minuters-
  * matcherna har nästan lika många mål som de på 60.
  */
 import { iceTimeBySlot, slotKind } from "../shared/iceTime";
 import { isTeamAWhite } from "../shared/teams";
 
 /** Höj när uträkningen ändras: matcher uträknade i efterhand räknas då om */
-export const MODEL_VERSION = 2;
+export const MODEL_VERSION = 3;
 
 /** En assist jämfört med ett mål */
 const ASSIST = 1;
@@ -29,6 +34,12 @@ const RATE_PRIOR = 2;
 const GOALIE_PRIOR = 8;
 /** Hur mycket målvaktens avvikelse från snittet räknas */
 const GOALIE_WEIGHT = 0.25;
+/** Hur stor del av skillnaden i lagens poängproduktion som räknas */
+const POINTS_WEIGHT = 0.6;
+/** Så många hela matcher på isen väger lagets snitt i en backs siffra */
+const DEFENSE_PRIOR = 4;
+/** Hur mycket backens avvikelse från lagets snitt räknas */
+const DEFENSE_WEIGHT = 0.25;
 /** Slumpen i en matchs målskillnad (standardavvikelse i mål) */
 const SPREAD = 5;
 
@@ -101,11 +112,13 @@ export function trainMatchModel(matches: ModelMatch[], opts: { minMatches: numbe
   const position = new Rate();
   const goalie = new Rate();
   const played = new Map<string, number>();
+  const iceByMatch: Array<{ m: ModelMatch; ice: OnIce[] }> = [];
   let used = 0, goals = 0, value = 0;
   for (const m of matches) {
     const ice = onIce(m.slots, m.teamAName);
     if (!ice) continue;
     used++;
+    iceByMatch.push({ m, ice });
     const points = new Map<string, number>();
     const give = (id: string | null | undefined, v: number) => { if (id) points.set(id, (points.get(id) ?? 0) + v); };
     for (const g of m.goals) {
@@ -129,20 +142,43 @@ export function trainMatchModel(matches: ModelMatch[], opts: { minMatches: numbe
   }
   if (used < Math.max(1, opts.minMatches)) return null;
   const toGoals = value > 0 ? goals / value : 1; // assistpoängen räknas om så att summan blir mål
+  /** Lagens väntade mål utifrån spelarnas poäng per speltid */
+  const scoring = (ice: OnIce[]) => {
+    const sum = { white: 0, green: 0 };
+    for (const p of ice) if (p.pos !== "MV") sum[p.white ? "white" : "green"] += p.share * player.get(p.id, position.get(p.pos), RATE_PRIOR) * toGoals;
+    return sum;
+  };
+
+  // Backarna: insläppta mål mot väntat, jämfört med det egna lagets snitt. Annars
+  // skulle alla backar i laget som släpper in minst se bra ut.
+  const over = iceByMatch.map(({ m, ice }) => {
+    const e = scoring(ice);
+    return { ice, white: m.green - e.green, green: m.white - e.white };
+  });
+  const mean = (k: "white" | "green") => over.reduce((s, o) => s + o[k], 0) / Math.max(1, over.length);
+  const teamMean = { white: mean("white"), green: mean("green") };
+  const defense = new Rate();
+  for (const o of over) for (const p of o.ice) {
+    const k = p.white ? "white" : "green";
+    if (p.pos === "B") defense.add(p.id, (o[k] - teamMean[k]) * p.share, p.share);
+  }
 
   return {
     predict(slots, teamAName) {
       const ice = onIce(slots, teamAName);
       if (!ice) return null;
-      let white = 0, green = 0;
+      const base = scoring(ice);
+      const middle = (base.white + base.green) / 2;
+      let white = middle + POINTS_WEIGHT * (base.white - middle);
+      let green = middle + POINTS_WEIGHT * (base.green - middle);
       for (const p of ice) {
         if (p.pos === "MV") {
-          const base = goalie.get("*");
-          const extra = GOALIE_WEIGHT * p.share * (goalie.get(p.id, base, GOALIE_PRIOR) - base);
+          const average = goalie.get("*");
+          const extra = GOALIE_WEIGHT * p.share * (goalie.get(p.id, average, GOALIE_PRIOR) - average);
           if (p.white) green += extra; else white += extra;
-        } else {
-          const expected = p.share * player.get(p.id, position.get(p.pos), RATE_PRIOR) * toGoals;
-          if (p.white) white += expected; else green += expected;
+        } else if (p.pos === "B") {
+          const extra = DEFENSE_WEIGHT * p.share * defense.get(p.id, 0, DEFENSE_PRIOR);
+          if (p.white) green += extra; else white += extra;
         }
       }
       white = Math.max(0, white);

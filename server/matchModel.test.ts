@@ -21,7 +21,7 @@ describe("Matchprognosen", () => {
   it("laget med skytten är favorit, och byter skytten lag följer favoritskapet med", () => {
     expect(win(season[0].slots)).toBeGreaterThan(0.6);
     const swapped = { ...team("a", ["a1", "a2", "b3", "a4", "a5"]), ...team("b", ["b1", "b2", "a3", "b4", "b5"]) };
-    expect(win(swapped)).toBeLessThan(0.4);
+    expect(win(swapped)).toBeLessThan(0.45);
   });
 
   it("lagfärgen spelar ingen roll: samma lag på andra sidan ger omvänd chans", () => {
@@ -44,6 +44,14 @@ describe("Matchprognosen", () => {
     const m = trainMatchModel(season.map((x) => ({ ...x, goals: [...x.goals.slice(3), ...passes] })), opts)!;
     const without = m.predict({ ...season[0].slots, "team-a-fwd-1-lw": { id: "ny" } }, "VITA")!.whiteWin;
     expect(m.predict(season[0].slots, "VITA")!.whiteWin).toBeGreaterThan(without + 0.03);
+  });
+
+  it("en back som släpper in mindre än laget brukar gör motståndarnas chans mindre", () => {
+    // a1 spelar varannan match; då släpper Vita in 2 mål i stället för 8
+    const alt = season.map((x, i) => ({ ...x, green: i % 2 ? 8 : 2, slots: { ...team("a", [i % 2 ? "a9" : "a1", ...A.slice(1)]), ...team("b", B) } }));
+    const m = trainMatchModel(alt, opts)!;
+    const goalsWith = (id: string) => m.predict({ ...team("a", [id, ...A.slice(1)]), ...team("b", B) }, "VITA")!.greenGoals;
+    expect(goalsWith("a1")).toBeLessThan(goalsWith("a9"));
   });
 
   it("tom målvaktsplats räknas som en genomsnittlig målvakt", () => {

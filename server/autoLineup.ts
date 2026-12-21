@@ -133,7 +133,7 @@ async function rebuildLineup(registeredIds: Set<string>, declinedIds: Set<string
   const useForBalance = (await getConfigValue("pir_use_for_balance")) !== "false";
   const result = autoDistribute(await enrich(flagged), {}, { useForBalance });
   const ops = buildAutoOps(flagged, result);
-  await applyLineupPatch(`auto-lineup-${crypto.randomUUID()}`, ops, "auto-lineup");
+  await applyLineupPatch(`auto-lineup-${crypto.randomUUID()}`, ops, "auto-lineup", "Auto");
   const placedIds = Object.entries(result.lineup);
   return {
     placed: placedIds.length,

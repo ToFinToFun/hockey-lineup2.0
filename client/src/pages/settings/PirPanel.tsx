@@ -247,7 +247,7 @@ export function PirPanel() {
       {!!predictions.data?.length && (
         <Card icon={Target} title="Matchprognos">
           <p className="text-white/50 text-xs">
-            Spelarnas poäng per speltid × speltiden i matchen, lag mot lag. Målvakten räknas lätt, och en tom plats som en genomsnittlig målvakt.
+            Spelarnas poäng per speltid × speltiden i matchen, lag mot lag. Backarna räknas lätt efter insläppta mål mot väntat. Målvakten räknas också lätt, och en tom plats som en genomsnittlig målvakt.
           </p>
           <SavedPredictions rows={predictions.data} />
         </Card>

@@ -24,6 +24,8 @@ export const lineupState = mysqlTable("lineup_state", {
   matchSetup: json("matchSetup"),
   /** Senast en spelare placerades/flyttades/togs ur laget eller lades till i truppen (visas som "Ändrad …") */
   lineupChangedAt: timestamp("lineupChangedAt"),
+  /** Vem som gjorde ändringen */
+  lineupChangedBy: varchar("lineupChangedBy", { length: 120 }),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 

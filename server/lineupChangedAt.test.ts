@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLineupPatch, getLineupChangedAt, getLineupSnapshot, resetLineupCacheForTests } from "./lineupSync";
+import { applyLineupPatch, getLineupChanged, getLineupChangedAt, getLineupSnapshot, resetLineupCacheForTests } from "./lineupSync";
 
 const P = (id: string) => ({ id, name: id.toUpperCase(), number: "", position: "F" }) as never;
 
@@ -21,5 +21,15 @@ describe.skipIf(!process.env.DATABASE_URL)("Lineup: Ändrad …", () => {
     await applyLineupPatch(`ca-2-${Date.now()}`, [{ t: "slot", slot: "team-a-fwd-2-c", player: null }, { t: "slot", slot: "team-a-fwd-2-lw", player: P("ca1") }]);
     expect((await getLineupChangedAt())!.getTime()).toBeGreaterThan(t1!.getTime());
     await applyLineupPatch(`ca-3-${Date.now()}`, [{ t: "slot", slot: "team-a-fwd-2-lw", player: null }]);
+  });
+
+  it("sparar vem som ändrade, och bara när uppställningen ändras", async () => {
+    await applyLineupPatch(`cb-0-${Date.now()}`, [{ t: "slot", slot: "team-a-fwd-2-c", player: P("cb1") }], undefined, "Test Testsson");
+    const { doc } = await getLineupSnapshot();
+    await applyLineupPatch(`cb-1-${Date.now()}`, [{ t: "field", key: "teamAName", value: doc.teamAName }], undefined, "Någon Annan");
+    resetLineupCacheForTests();
+    expect((await getLineupChanged()).by).toBe("Test Testsson");
+    await applyLineupPatch(`cb-2-${Date.now()}`, [{ t: "slot", slot: "team-a-fwd-2-c", player: null }], undefined, "Styrelsen");
+    expect((await getLineupChanged()).by).toBe("Styrelsen");
   });
 });
