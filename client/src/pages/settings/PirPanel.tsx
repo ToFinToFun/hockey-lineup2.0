@@ -138,7 +138,7 @@ export function PirPanel() {
           <li>Nyare matcher väger mer än gamla (halveringstid under Vikter).</li>
           <li>Utespelare och målvakter får separata betyg: matcher i mål påverkar bara målvaktsbetyget och tvärtom.</li>
           <li>Mål och assist jämförs inom positionen – backar mot backar, forwards mot forwards – så att backar inte hamnar lägre för att de gör färre poäng.</li>
-          <li>Ett betyg visas först efter <b className="text-white/80">{th?.minMatchesShow ?? 3} matcher</b> i rollen; före det räknas spelaren som 1000 i prediktion och Auto.</li>
+          <li>Ett betyg visas först efter <b className="text-white/80">{th?.minMatchesShow ?? 3} matcher</b> i rollen; före det räknas spelaren som 1000 i Auto.</li>
           <li>Formpilen jämför spelarens senaste 3 matcher med hur hen brukar prestera, och visas efter 5 matcher i rollen.</li>
           <li>Har en spelare bytt lag i sista stund räknas hen till det lag målen gjordes för.</li>
         </ul>
@@ -205,10 +205,10 @@ export function PirPanel() {
             ))}
           </ul>
         )}
-        <p className="text-[10px] text-white/30">Grått = färre än 3 matcher (räknas som 1000 i prediktion och Auto).</p>
+        <p className="text-[10px] text-white/30">Grått = färre än 3 matcher (räknas som 1000 i Auto).</p>
       </Card>
 
-      <Card icon={Target} title="Träffsäkerhet">
+      <Card icon={Target} title="Träffsäkerhet för PIR">
         {analysis.isLoading ? (
           <Loader2 className="animate-spin text-white/40" />
         ) : !m || m.matches === 0 ? (
@@ -242,8 +242,16 @@ export function PirPanel() {
             )}
           </>
         )}
-        {!!predictions.data?.length && <SavedPredictions rows={predictions.data} />}
       </Card>
+
+      {!!predictions.data?.length && (
+        <Card icon={Target} title="Matchprognos">
+          <p className="text-white/50 text-xs">
+            Vinstchansen i Lineup: lagets nivå, vilka som spelar, position, speltid och målvakt.
+          </p>
+          <SavedPredictions rows={predictions.data} />
+        </Card>
+      )}
 
       <Card icon={SlidersHorizontal} title="Vikter">
         <p className="text-white/50 text-xs">
@@ -433,7 +441,7 @@ function PirExplain({ playerKey, name, adjustment, saving, onSaveAdjustment, onC
 
 /** Gränser: när PIR börjar gälla och hur träffsäkerheten räknas. Standard = som tidigare. */
 const THRESHOLD_FIELDS: Array<{ key: "minMatchesShow" | "fullConfidence" | "newcomerMatches" | "backtestWarmup" | "minMatchesForSuggestion"; label: string; hint: string }> = [
-  { key: "minMatchesShow", label: "Betyg gäller efter", hint: "Matcher i rollen innan betyget visas och används i prediktion och Auto (före det: 1000)" },
+  { key: "minMatchesShow", label: "Betyg gäller efter", hint: "Matcher i rollen innan betyget visas och används i Auto (före det: 1000)" },
   { key: "fullConfidence", label: "Full säkerhet efter", hint: "Matcher innan betyget räknas som helt säkert" },
   { key: "newcomerMatches", label: "Nykomling i", hint: "Matcher där betyget rör sig snabbare (0 = av)" },
   { key: "backtestWarmup", label: "Träffsäkerhet: uppvärmning", hint: "De första matcherna förutsägs inte (för lite underlag)" },

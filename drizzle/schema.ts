@@ -170,7 +170,7 @@ export const matchPlayers = mysqlTable("match_players", {
 ]);
 
 /**
- * Vinstchansen före matchen (PIR), en rad per internmatch. Egen tabell – bara
+ * Vinstchansen före matchen (server/matchModel.ts), en rad per internmatch. Egen tabell – bara
  * styrelsen ser den, och matchraderna läses av fler. Skrivs aldrig över.
  */
 export const matchPredictions = mysqlTable("match_predictions", {

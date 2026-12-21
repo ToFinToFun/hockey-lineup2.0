@@ -1,5 +1,5 @@
 /**
- * Spelarens styrka för prediktion och auto-fördelning.
+ * Spelarens styrka för auto-fördelning.
  *
  * - Rollens betyg (målvakt/utespelare) om spelaren har minst 3 matcher.
  * - Annars 1000 (okänd) plus eventuell manuell justering från styrelsen, så
@@ -20,9 +20,4 @@ export function effectivePir(p: Player, asGoalkeeper: boolean): number {
   if (asGoalkeeper && p.pirGoalkeeper != null) return p.pirGoalkeeper;
   if (!asGoalkeeper && p.pirOutfield != null) return p.pirOutfield;
   return p.pir ?? PIR_DEFAULT;
-}
-
-/** Elo: sannolikheten att lag A vinner mot lag B. */
-export function winProbability(avgA: number, avgB: number): number {
-  return 1 / (1 + Math.pow(10, (avgB - avgA) / 400));
 }

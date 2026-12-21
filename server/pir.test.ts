@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MatchResult } from "../drizzle/schema";
-import { calculatePIR, backtestPIR, predictFromEarlier, DEFAULT_PIR_WEIGHTS, TEAM_ONLY_PIR_WEIGHTS } from "./pir";
+import { calculatePIR, backtestPIR, DEFAULT_PIR_WEIGHTS, TEAM_ONLY_PIR_WEIGHTS } from "./pir";
 import { analyzePir, metricsFrom } from "./pirAnalysis";
 
 // Enkel deterministisk slump så att testet alltid ger samma resultat.
@@ -186,23 +186,5 @@ describe("Rollbetyg och backar", () => {
     }
     const r = new Map(calculatePIR(ms, { now }).map((x) => [x.playerKey, x.outfieldRating!]));
     for (const d of ["D1", "D2", "D3", "D4"]) expect(Math.abs(r.get(d)! - 1000)).toBeLessThan(10);
-  });
-});
-
-describe("Sparad vinstchans", () => {
-  it("bygger bara på matcher före matchen, inte på utfallet", () => {
-    const all = season(30, 4);
-    const match = all[20];
-    const p = predictFromEarlier(match, all)!;
-    expect(p.pWhite).toBeGreaterThan(0);
-    expect(p.pWhite).toBeLessThan(1);
-    const flipped = all.map((m, i) => (i < 20 ? m : { ...m, teamWhiteScore: m.teamGreenScore, teamGreenScore: m.teamWhiteScore }));
-    expect(predictFromEarlier(flipped[20], flipped)).toEqual(p);
-    expect(predictFromEarlier(match, all.slice(0, 20))).toEqual(p);
-  });
-  it("ger inget svar under uppvärmningen", () => {
-    const all = season(10);
-    expect(predictFromEarlier(all[4], all)).toBeNull();
-    expect(predictFromEarlier(all[5], all)).not.toBeNull();
   });
 });

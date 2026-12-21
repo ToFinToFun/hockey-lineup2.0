@@ -768,36 +768,6 @@ export interface BacktestPoint {
   coverage: number;
 }
 
-/** Vitas vinstchans med givna betyg – samma regler som Lineup (rollens betyg, 1000 för okända). */
-function winChance(m: MatchPlayerData, ratings: Map<string, PIRResult>, adjustments: Record<string, number> = {}) {
-  let known = 0;
-  const strength = (team: string[]) =>
-    team.reduce((sum, p) => {
-      const r = ratings.get(p);
-      if (!r) return sum + INITIAL_RATING + (adjustments[p] ?? 0);
-      if (r.matchesPlayed < pirThresholds().minMatchesShow) return sum + INITIAL_RATING + r.adjustment;
-      known++;
-      const role = m.playerRoles.get(p);
-      const v = role === "goalkeeper" ? r.goalkeeperRating ?? r.rating : r.outfieldRating ?? r.rating;
-      return sum + v;
-    }, 0) / Math.max(1, team.length);
-  const pWhite = expectedScore(strength(m.whiteTeam), strength(m.greenTeam));
-  return { pWhite, coverage: known / Math.max(1, m.whiteTeam.length + m.greenTeam.length) };
-}
-
-/**
- * Vinstchansen för en match utifrån matcherna före den. Null om något lag saknar
- * spelare eller om det finns för få tidigare matcher (uppvärmningen).
- */
-export function predictFromEarlier(match: MatchResult, matches: MatchResult[], options: PirOptions = {}) {
-  const [m] = extractMatchData([match]);
-  if (!m || !m.whiteTeam.length || !m.greenTeam.length) return null;
-  const earlier = extractMatchData(matches).filter((e) => e.matchId !== m.matchId && e.matchDate < m.matchDate);
-  if (earlier.length < pirThresholds().backtestWarmup) return null;
-  const ratings = calculatePIRFromData(earlier, { ...options, now: m.matchDate, skipTrend: true });
-  return winChance(m, new Map(ratings.map((r) => [r.playerKey, r])), options.adjustments);
-}
-
 /**
  * Förutsäger varje match med enbart matcher som spelats före den, precis som
  * prediktionen fungerar i appen. Hoppar över de första `warmup` matcherna.
@@ -823,13 +793,25 @@ export async function backtestPIR(
           .map((r) => [r.playerKey, r])
       );
     }
-    const { pWhite, coverage } = winChance(m, ratings);
+    let known = 0;
+    const strength = (team: string[]) =>
+      team.reduce((sum, p) => {
+        const r = ratings.get(p);
+        if (!r) return sum + INITIAL_RATING;
+        if (r.matchesPlayed < pirThresholds().minMatchesShow) return sum + INITIAL_RATING + r.adjustment;
+        known++;
+        const role = m.playerRoles.get(p);
+        const v = role === "goalkeeper" ? r.goalkeeperRating ?? r.rating : r.outfieldRating ?? r.rating;
+        return sum + v;
+      }, 0) / Math.max(1, team.length);
+    const white = strength(m.whiteTeam);
+    const green = strength(m.greenTeam);
     points.push({
       matchId: m.matchId,
       matchDate: m.matchDate,
-      pWhite,
+      pWhite: expectedScore(white, green),
       outcome: m.whiteScore > m.greenScore ? 1 : m.whiteScore < m.greenScore ? 0 : 0.5,
-      coverage,
+      coverage: known / (m.whiteTeam.length + m.greenTeam.length),
     });
   }
   return points;
