@@ -171,7 +171,8 @@ export const matchPlayers = mysqlTable("match_players", {
 
 /**
  * Vinstchansen före matchen (server/matchModel.ts), en rad per internmatch. Egen tabell – bara
- * styrelsen ser den, och matchraderna läses av fler. Skrivs aldrig över.
+ * styrelsen ser den, och matchraderna läses av fler. Skrivs inte över, utom det
+ * som räknats ut i efterhand (backfilled) när modellen ändras.
  */
 export const matchPredictions = mysqlTable("match_predictions", {
   matchId: int("matchId").primaryKey(),
@@ -179,6 +180,11 @@ export const matchPredictions = mysqlTable("match_predictions", {
   whiteWin: double("whiteWin").notNull(),
   /** Andel spelare med tillräckligt med matcher, 0–1 */
   coverage: double("coverage").notNull(),
+  /** Väntade mål (null för modell 1) */
+  whiteGoals: double("whiteGoals"),
+  greenGoals: double("greenGoals"),
+  /** MODEL_VERSION i server/matchModel.ts */
+  model: int("model").default(1).notNull(),
   /** true = uträknad i efterhand, bara med matcher som spelats före */
   backfilled: boolean("backfilled").default(false).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),

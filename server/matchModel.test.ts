@@ -3,43 +3,58 @@ import { trainMatchModel, type ModelMatch } from "./matchModel";
 import { predictFromEarlier } from "./matchPredictions";
 
 const OUT = ["def-1-1", "def-1-2", "fwd-1-c", "fwd-1-lw", "fwd-1-rw"];
-const team = (t: "a" | "b", ids: string[], gk = `mv-${t}`) =>
-  Object.fromEntries([[`team-${t}-gk-1`, { id: gk }], ...ids.map((id, i) => [`team-${t}-${OUT[i]}`, { id }])]);
+const team = (t: "a" | "b", ids: string[], gk: string | null = `mv-${t}`) =>
+  Object.fromEntries([...(gk ? [[`team-${t}-gk-1`, { id: gk }]] : []), ...ids.map((id, i) => [`team-${t}-${OUT[i]}`, { id }])]);
 const A = ["a1", "a2", "a3", "a4", "a5"], B = ["b1", "b2", "b3", "b4", "b5"];
-const match = (id: number, diff: number, slots: ModelMatch["slots"]): ModelMatch => ({ id, date: new Date(2026, 8, id), diff, slots, teamAName: "VITA" });
+const goals = (id: string, n: number) => Array.from({ length: n }, () => ({ scorerId: id }));
+/** a3 (skytten) gör fyra mål per match, alla andra ett var */
+const season: ModelMatch[] = Array.from({ length: 10 }, (_, i) => ({
+  id: i + 1, date: new Date(2026, 8, i + 1), white: 8, green: 5, teamAName: "VITA",
+  slots: { ...team("a", A), ...team("b", B) },
+  goals: [...goals("a3", 4), ...["a1", "a2", "a4", "a5", ...B].flatMap((id) => goals(id, 1))],
+}));
 const opts = { minMatches: 5, minPlayerMatches: 3 };
-const even = Array.from({ length: 10 }, (_, i) => match(i + 1, i % 2 ? 3 : -3, { ...team("a", A), ...team("b", B) }));
+const model = trainMatchModel(season, opts)!;
+const win = (a: Parameters<typeof model.predict>[0]) => model.predict(a, "VITA")!.whiteWin;
 
 describe("Matchprognosen", () => {
-  it("jämna resultat ger nära 50 %, ett lag som brukar vinna ger mer", () => {
-    const slots = even[0].slots;
-    expect(trainMatchModel(even, opts)!.predict(slots, "VITA")!.whiteWin).toBeCloseTo(0.5, 1);
-    const wins = even.map((m) => ({ ...m, diff: 4 }));
-    expect(trainMatchModel(wins, opts)!.predict(slots, "VITA")!.whiteWin).toBeGreaterThan(0.6);
+  it("laget med skytten är favorit, och byter skytten lag följer favoritskapet med", () => {
+    expect(win(season[0].slots)).toBeGreaterThan(0.65);
+    const swapped = { ...team("a", ["a1", "a2", "b3", "a4", "a5"]), ...team("b", ["b1", "b2", "a3", "b4", "b5"]) };
+    expect(win(swapped)).toBeLessThan(0.35);
   });
 
-  it("lagen kan byta plats i uppställningen utan att chansen ändras", () => {
-    const wins = even.map((m) => ({ ...m, diff: 4 }));
-    const model = trainMatchModel(wins, opts)!;
-    const swapped = { ...team("a", B, "mv-b"), ...team("b", A, "mv-a") };
-    expect(model.predict(swapped, "GRÖNA")!.whiteWin).toBeCloseTo(model.predict(even[0].slots, "VITA")!.whiteWin, 10);
+  it("lagfärgen spelar ingen roll: samma lag på andra sidan ger omvänd chans", () => {
+    const other = model.predict({ ...team("a", B, "mv-b"), ...team("b", A, "mv-a") }, "VITA")!;
+    expect(other.whiteWin).toBeCloseTo(1 - win(season[0].slots), 5);
+    // Lagen på andra sidan i uppställningen men med samma färg: samma chans
+    expect(model.predict({ ...team("a", B, "mv-b"), ...team("b", A, "mv-a") }, "GRÖNA")!.whiteWin).toBeCloseTo(win(season[0].slots), 5);
   });
 
-  it("en spelare som vinner när han är med höjer chansen, och mer ju mer han spelar", () => {
-    // x är med varannan match, och då vinner Vita stort
-    const data = Array.from({ length: 20 }, (_, i) => match(i + 1, i % 2 ? 6 : -4, { ...team("a", [i % 2 ? "x" : "y", ...A.slice(1)]), ...team("b", B) }));
-    const model = trainMatchModel(data, opts)!;
-    const p = (first: string, extraBacks: string[] = []) =>
-      model.predict({ ...team("a", [first, ...A.slice(1)]), ...Object.fromEntries(extraBacks.map((id, i) => [`team-a-def-2-${i + 1}`, { id }])), ...team("b", B) }, "VITA")!.whiteWin;
-    expect(p("x")).toBeGreaterThan(p("y") + 0.03);
-    expect(p("x") - p("y")).toBeGreaterThan(p("x", ["n1", "n2"]) - p("y", ["n1", "n2"])); // 100 % mot 50 % speltid
+  it("halva speltiden ger mindre utslag än hela", () => {
+    const more = { "team-a-fwd-2-c": { id: "n1" }, "team-a-fwd-2-lw": { id: "n2" }, "team-a-fwd-2-rw": { id: "n3" } };
+    const full = win(season[0].slots) - win({ ...season[0].slots, "team-a-fwd-1-c": { id: "n0" } });
+    const half = win({ ...season[0].slots, ...more }) - win({ ...season[0].slots, ...more, "team-a-fwd-1-c": { id: "n0" } });
+    expect(half).toBeGreaterThan(0);
+    expect(half).toBeLessThan(full * 0.8);
+  });
+
+  it("assist räknas mindre än mål", () => {
+    const only = (g: ModelMatch["goals"]) => trainMatchModel(season.map((m) => ({ ...m, goals: [...m.goals, ...g] })), opts)!.predict(season[0].slots, "VITA")!.whiteWin;
+    expect(only([{ scorerId: "a1" }])).toBeGreaterThan(only([{ assistId: "a1" }]));
+  });
+
+  it("tom målvaktsplats räknas som en genomsnittlig målvakt", () => {
+    const empty = win({ ...team("a", A, null), ...team("b", B) });
+    expect(empty).toBeCloseTo(win({ ...team("a", A, "ny"), ...team("b", B) }), 10);
+    expect(Math.abs(empty - win(season[0].slots))).toBeLessThan(0.05);
   });
 
   it("bygger bara på tidigare matcher, och svarar inte utan underlag eller med ett tomt lag", () => {
-    const p = predictFromEarlier(even[7], even);
-    expect(p).toEqual(predictFromEarlier({ ...even[7], diff: 9 }, even.map((m) => (m.id >= 8 ? { ...m, diff: 9 } : m))));
+    const p = predictFromEarlier(season[7], season);
+    expect(p).toEqual(predictFromEarlier(season[7], season.map((m) => (m.id >= 8 ? { ...m, white: 0, goals: goals("b1", 20) } : m))));
     expect(p!.coverage).toBe(1);
-    expect(predictFromEarlier(even[3], even)).toBeNull();
-    expect(trainMatchModel(even, opts)!.predict(team("a", A), "VITA")).toBeNull();
+    expect(predictFromEarlier(season[3], season)).toBeNull();
+    expect(model.predict(team("a", A), "VITA")).toBeNull();
   });
 });

@@ -45,7 +45,7 @@ function Metric({ label, value, sub }: { label: string; value: string; sub?: str
   );
 }
 
-type SavedPrediction = { matchId: number; date: Date | string; white: number; green: number; whiteWin: number; backfilled: boolean };
+type SavedPrediction = { matchId: number; date: Date | string; white: number; green: number; whiteWin: number; whiteGoals: number | null; greenGoals: number | null; backfilled: boolean };
 
 /** Vinstchans före matchen mot resultatet, senaste först. */
 function SavedPredictions({ rows }: { rows: SavedPrediction[] }) {
@@ -55,14 +55,14 @@ function SavedPredictions({ rows }: { rows: SavedPrediction[] }) {
     <details className="text-xs">
       <summary className="cursor-pointer text-white/60">Per match: {decided.filter((r) => outcome(r)).length} rätt av {decided.length}</summary>
       <table className="w-full mt-2 tabular-nums text-white/70">
-        <thead><tr className="text-[10px] text-white/40"><th className="text-left font-normal">Datum</th><th className="font-normal">Vita</th><th className="font-normal">Gröna</th><th className="font-normal">Resultat</th><th className="font-normal">Rätt</th></tr></thead>
+        <thead><tr className="text-[10px] text-white/40"><th className="text-left font-normal">Datum</th><th className="font-normal">Vita</th><th className="font-normal">Gröna</th><th className="font-normal">Väntat</th><th className="font-normal">Resultat</th><th className="font-normal">Rätt</th></tr></thead>
         <tbody>
           {rows.map((r) => {
             const d = new Date(r.date), ok = outcome(r), white = Math.round(r.whiteWin * 100);
             return (
               <tr key={r.matchId} className="border-t border-white/5 text-center">
                 <td className="text-left py-1">{d.getDate()}/{d.getMonth() + 1}{r.backfilled ? " *" : ""}</td>
-                <td>{white} %</td><td>{100 - white} %</td><td>{r.white}–{r.green}</td>
+                <td>{white} %</td><td>{100 - white} %</td><td>{r.whiteGoals == null ? "–" : `${num(r.whiteGoals, 1)}–${num(r.greenGoals, 1)}`}</td><td>{r.white}–{r.green}</td>
                 <td className={ok === null ? "text-white/40" : ok ? "text-emerald-400" : "text-red-400"}>{ok === null ? "Oavgjort" : ok ? "Ja" : "Nej"}</td>
               </tr>
             );
@@ -247,7 +247,7 @@ export function PirPanel() {
       {!!predictions.data?.length && (
         <Card icon={Target} title="Matchprognos">
           <p className="text-white/50 text-xs">
-            Vinstchansen i Lineup: lagets nivå, vilka som spelar, position, speltid och målvakt.
+            Väntade mål per lag = spelarnas mål och assist per speltid × speltiden i matchen. En assist räknas som 0,3 mål. Målvakten räknas lätt, och en tom plats som en genomsnittlig målvakt.
           </p>
           <SavedPredictions rows={predictions.data} />
         </Card>

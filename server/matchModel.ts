@@ -1,65 +1,62 @@
 /**
- * Matchprognosen: vinstchans utifrån lagen och vilka som spelar.
+ * Matchprognosen: väntade mål per lag, och därifrån vinstchansen.
  *
- * Förväntad målskillnad = lagets grundnivå (Vita mot Gröna) + varje utespelares
- * styrka × speltid (en del gemensam, en del per position: back eller forward/center)
- * + målvakten för hela sin tid i målet. Styrkorna lärs av målskillnaden i tidigare
- * matcher och hålls nära noll tills det finns data (ridge/bayesiansk regression),
- * så att en spelare med få matcher inte får stort utslag.
+ *   Lagets väntade mål = summan av varje utespelares takt × speltid
+ *   Takt = (mål + 0,3 × assist) per hel match på isen, för positionen spelaren har
+ *   Målvakten: insläppta mål jämfört med snittet, med liten vikt
+ *   Vinstchans = hur ofta skillnaden i väntade mål räcker, med normal slump i en match
  *
- * Varianserna är satta efter test på hösten 2026 (24 matcher). Mål/assist, form och
- * spelarpar provades också men gjorde prognosen sämre på matcher den inte sett.
+ * Spelare med lite speltid dras mot snittet för sin position (back eller
+ * forward/center). En okänd spelare eller tom målvaktsplats räknas som snittet.
+ * Lagfärgen har ingen betydelse: byter en skytt lag följer målen med.
+ *
+ * Talen nedan är valda efter test på hösten 2026 (24 matcher). RATE_PRIOR är
+ * säkrast: den ger bäst träff på hur många mål spelarna gör (545 spelarmatcher).
  */
 import { iceTimeBySlot, slotKind } from "../shared/iceTime";
 import { isTeamAWhite } from "../shared/teams";
 
-/** Hur mycket varje del får påverka (varians i mål²) */
-const VAR = { team: 1, player: 0.217, position: 0.217, goalkeeper: 0.5 };
-/** Slumpen i en enskild match (varians i mål²) */
-const NOISE = 20;
+/** Höj när uträkningen ändras: matcher uträknade i efterhand räknas då om */
+export const MODEL_VERSION = 2;
+
+/** En assist jämfört med ett mål */
+const ASSIST = 0.3;
+/** Så många hela matcher på isen väger positionens snitt i en spelares takt */
+const RATE_PRIOR = 2;
+/** Samma sak för målvaktens insläppta mål */
+const GOALIE_PRIOR = 8;
+/** Hur mycket målvaktens avvikelse från snittet räknas */
+const GOALIE_WEIGHT = 0.25;
+/** Slumpen i en matchs målskillnad (standardavvikelse i mål) */
+const SPREAD = 4;
 
 type Slots = Record<string, { id?: string } | null | undefined>;
 export interface ModelMatch {
   id: number;
   date: Date;
-  /** Vitas mål minus Grönas */
-  diff: number;
+  white: number;
+  green: number;
   slots: Slots;
   teamAName?: string | null;
+  goals: Array<{ scorerId?: string | null; assistId?: string | null; other?: string | null }>;
 }
-type Features = Map<string, number>;
+interface OnIce { id: string; white: boolean; pos: "MV" | "B" | "F"; share: number }
 
-/** Matchens innehåll: + för Vita, − för Gröna, viktat med speltid. Null om ett lag är tomt. */
-function features(slots: Slots, teamAName?: string | null): { x: Features; players: string[] } | null {
-  const x: Features = new Map([["team", Math.sqrt(VAR.team)]]);
-  const add = (key: string, v: number) => x.set(key, (x.get(key) ?? 0) + v);
-  const players: string[] = [];
+/** Spelarna med andel av matchen på isen. Null om ett lag är tomt. */
+function onIce(slots: Slots, teamAName?: string | null): OnIce[] | null {
+  const out: OnIce[] = [];
   const aWhite = isTeamAWhite(teamAName);
   for (const team of ["a", "b"] as const) {
     const filled = Object.keys(slots).filter((s) => slots[s]?.id && slotKind(s)?.team === team);
     if (!filled.length) return null;
-    const sign = (team === "a") === aWhite ? 1 : -1;
-    const share = iceTimeBySlot(filled, 1); // andel av matchen
+    const share = iceTimeBySlot(filled, 1);
     for (const s of filled) {
-      const id = slots[s]!.id!;
       const pos = slotKind(s)!.pos;
-      const v = sign * (share.get(s) ?? 0);
-      players.push(id);
-      if (pos === "MV") add(`mv:${id}`, v * Math.sqrt(VAR.goalkeeper));
-      else {
-        add(`sp:${id}`, v * Math.sqrt(VAR.player));
-        add(`${pos === "B" ? "b" : "f"}:${id}`, v * Math.sqrt(VAR.position));
-      }
+      out.push({ id: slots[s]!.id!, white: (team === "a") === aWhite, pos: pos === "C" ? "F" : pos, share: share.get(s) ?? 0 });
     }
   }
-  return { x, players };
+  return out;
 }
-
-const dot = (a: Features, b: Features) => {
-  let s = 0;
-  for (const [k, v] of a) s += v * (b.get(k) ?? 0);
-  return s;
-};
 
 /** Normalfördelningens fördelningsfunktion (Abramowitz & Stegun 7.1.26, fel < 1e-6). */
 function normalCdf(z: number): number {
@@ -69,52 +66,87 @@ function normalCdf(z: number): number {
   return z >= 0 ? 0.5 + erf / 2 : 0.5 - erf / 2;
 }
 
+/** Summa och speltid, för snitt som dras mot ett grundvärde */
+class Rate {
+  private sum = new Map<string, number>();
+  private time = new Map<string, number>();
+  add(key: string, value: number, time: number) {
+    this.sum.set(key, (this.sum.get(key) ?? 0) + value);
+    this.time.set(key, (this.time.get(key) ?? 0) + time);
+  }
+  get(key: string, base = 0, prior = 0) {
+    const time = (this.time.get(key) ?? 0) + prior;
+    return time > 0 ? ((this.sum.get(key) ?? 0) + prior * base) / time : base;
+  }
+}
+
+export interface MatchPrediction {
+  /** Vitas vinstchans, 0–1 */
+  whiteWin: number;
+  /** Andel spelare med tillräckligt många matcher, 0–1 */
+  coverage: number;
+  whiteGoals: number;
+  greenGoals: number;
+}
 export interface MatchModel {
-  /** Vitas vinstchans (0–1) och andel spelare som modellen har matcher på. Null om ett lag är tomt. */
-  predict(slots: Slots, teamAName?: string | null): { whiteWin: number; coverage: number } | null;
+  /** Null om ett lag är tomt. */
+  predict(slots: Slots, teamAName?: string | null): MatchPrediction | null;
 }
 
 /** Lär upp modellen. Null om det finns färre matcher än minMatches. */
 export function trainMatchModel(matches: ModelMatch[], opts: { minMatches: number; minPlayerMatches: number }): MatchModel | null {
-  const data = matches.flatMap((m) => {
-    const f = features(m.slots, m.teamAName);
-    return f ? [{ ...f, diff: m.diff }] : [];
-  });
-  const n = data.length;
-  if (n < Math.max(1, opts.minMatches)) return null;
+  const player = new Rate();
+  const position = new Rate();
+  const goalie = new Rate();
   const played = new Map<string, number>();
-  for (const d of data) for (const p of d.players) played.set(p, (played.get(p) ?? 0) + 1);
-
-  // Cholesky: L·Lᵀ = K + brus
-  const L = data.map(() => new Float64Array(n));
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j <= i; j++) {
-      let s = dot(data[i].x, data[j].x) + (i === j ? NOISE : 0);
-      for (let k = 0; k < j; k++) s -= L[i][k] * L[j][k];
-      L[i][j] = i === j ? Math.sqrt(s) : s / L[j][j];
+  let used = 0, goals = 0, value = 0;
+  for (const m of matches) {
+    const ice = onIce(m.slots, m.teamAName);
+    if (!ice) continue;
+    used++;
+    const points = new Map<string, number>();
+    const give = (id: string | null | undefined, v: number) => { if (id) points.set(id, (points.get(id) ?? 0) + v); };
+    for (const g of m.goals) {
+      if (g.other === "Självmål") continue;
+      give(g.scorerId, 1);
+      give(g.assistId, ASSIST);
+      if (g.scorerId) goals++;
+      value += (g.scorerId ? 1 : 0) + (g.assistId ? ASSIST : 0);
+    }
+    for (const p of ice) {
+      played.set(p.id, (played.get(p.id) ?? 0) + 1);
+      if (p.pos === "MV") {
+        const conceded = (p.white ? m.green : m.white) * p.share;
+        goalie.add(p.id, conceded, p.share);
+        goalie.add("*", conceded, p.share);
+      } else {
+        player.add(p.id, points.get(p.id) ?? 0, p.share);
+        position.add(p.pos, points.get(p.id) ?? 0, p.share);
+      }
     }
   }
-  const forward = (b: number[]) => {
-    const z = new Float64Array(n);
-    for (let i = 0; i < n; i++) {
-      let s = b[i];
-      for (let k = 0; k < i; k++) s -= L[i][k] * z[k];
-      z[i] = s / L[i][i];
-    }
-    return z;
-  };
-  const y = forward(data.map((d) => d.diff));
+  if (used < Math.max(1, opts.minMatches)) return null;
+  const toGoals = value > 0 ? goals / value : 1; // assistpoängen räknas om så att summan blir mål
 
   return {
     predict(slots, teamAName) {
-      const f = features(slots, teamAName);
-      if (!f) return null;
-      const v = forward(data.map((d) => dot(d.x, f.x)));
-      let mean = 0;
-      let variance = dot(f.x, f.x) + NOISE;
-      for (let i = 0; i < n; i++) { mean += v[i] * y[i]; variance -= v[i] * v[i]; }
-      const known = f.players.filter((p) => (played.get(p) ?? 0) >= opts.minPlayerMatches).length;
-      return { whiteWin: normalCdf(mean / Math.sqrt(variance)), coverage: known / f.players.length };
+      const ice = onIce(slots, teamAName);
+      if (!ice) return null;
+      let white = 0, green = 0;
+      for (const p of ice) {
+        if (p.pos === "MV") {
+          const base = goalie.get("*");
+          const extra = GOALIE_WEIGHT * p.share * (goalie.get(p.id, base, GOALIE_PRIOR) - base);
+          if (p.white) green += extra; else white += extra;
+        } else {
+          const expected = p.share * player.get(p.id, position.get(p.pos), RATE_PRIOR) * toGoals;
+          if (p.white) white += expected; else green += expected;
+        }
+      }
+      white = Math.max(0, white);
+      green = Math.max(0, green);
+      const known = ice.filter((p) => (played.get(p.id) ?? 0) >= opts.minPlayerMatches).length;
+      return { whiteWin: normalCdf((white - green) / SPREAD), coverage: known / ice.length, whiteGoals: white, greenGoals: green };
     },
   };
 }
