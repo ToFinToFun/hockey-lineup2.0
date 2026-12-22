@@ -7,6 +7,13 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.36.0 – 2026-12-22
+
+- **Nytt PIR:** samma spelarvärden som matchprognosen. Poäng per speltid jämfört med sin position (backar till hälften), försvar för backar och målvakter (insläppta mot vad motståndarnas skyttar brukar göra) och plus/minus mot väntat med liten vikt. Under snittet drar bara ner till hälften. Vem som vann räknas inte längre – den som spelar i det vinnande laget får inte PIR för det.
+- **Prognosen:** målvakten räknas fullt, nya spelare och den som står på fel position räknas lite svagare. Alla sparade prognoser räknas om.
+- **Inställningar → PIR:** förklaringen visar Poäng, Försvar och Plus/minus. Vikterna och viktförslagen är borttagna (används inte längre).
+- **Autodela jämna lag** (kugghjulet i Lineup): byter spelare på samma sorts plats mellan lagen tills prognosen är så jämn som möjligt. C och A byter inte lag, waivers byts först, och den som har lag i spelarkortet flyttas bara om det ger minst 3 procentenheter jämnare. Visar bytena först och går att ångra.
+
 ## 3.35.0 – 2026-12-22
 
 - **Matchprognosen i ord:** "Jämnt", "Vita favorit" eller "Vita storfavorit" (från 65 %), med procenten i mindre text.
