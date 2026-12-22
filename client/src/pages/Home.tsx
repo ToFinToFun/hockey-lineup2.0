@@ -1028,14 +1028,13 @@ function LineupBoard({ matchEditId }: { matchEditId: number | null }) {
       const r = await balanceMut.mutateAsync({ teamAName, slots, locked });
       if (!r) { toast("För lite underlag för en prognos"); return; }
       const pct = (v: number) => `${Math.round(v * 100)}–${100 - Math.round(v * 100)}`;
-      if (!r.swaps.length) { toast.success(`Redan så jämnt det går (${pct(r.before)})`, { duration: 3000 }); return; }
+      if (!r.swaps.length) { toast.success(r.before != null ? `Redan så jämnt det går (${pct(r.before)})` : "Redan så jämnt det går", { duration: 3000 }); return; }
       const name = (id: string) => Object.values(cur).find((p) => p.id === id)?.name ?? id;
       setBalancePreview({
         swaps: r.swaps,
         lines: [
           ...r.swaps.map((w) => `• ${name(w.idA)} ↔ ${name(w.idB)}`),
-          "",
-          `${teamAName}–${teamBName}: ${pct(r.before)} → ${pct(r.after)}`,
+          ...(r.before != null && r.after != null ? ["", `${teamAName}–${teamBName}: ${pct(r.before)} → ${pct(r.after)}`] : []),
         ],
       });
     } catch (err) {
@@ -1808,7 +1807,7 @@ function LineupBoard({ matchEditId }: { matchEditId: number | null }) {
           <Shuffle className={icon} />{label("Auto")}
         </button>
         )}
-        {pirVisible && !external && !matchMode && (
+        {!external && !matchMode && (
         <button
           onClick={() => void onBalanceClick()}
           disabled={balanceMut.isPending}

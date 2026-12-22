@@ -1597,14 +1597,19 @@ export const appRouter = router({
       .input(z.object({ teamAName: z.string().max(60), slots: z.record(z.string().max(40), z.string().min(1).max(64)).refine((s) => Object.keys(s).length <= 80) }))
       .query(async ({ input, ctx }) => ((await canSeePir(ctx.session)) ? predictLineup(input.slots, input.teamAName) : null)),
 
-    /** Autodela jämna lag: byten mellan lagen som ger en jämnare prognos (server/teamBalance.ts). */
-    balanceTeams: lineupOrModuleProcedure("stats", "cards", "players")
+    /** Autodela jämna lag: byten mellan lagen som ger en jämnare prognos (server/teamBalance.ts). Procenten bara för dem som ser PIR. */
+    balanceTeams: lineupProcedure
       .input(z.object({
         teamAName: z.string().max(60),
         slots: z.record(z.string().max(40), z.string().min(1).max(64)).refine((s) => Object.keys(s).length <= 80),
         locked: z.array(z.string().max(64)).max(80),
       }))
-      .mutation(async ({ input, ctx }) => ((await canSeePir(ctx.session)) ? balanceLineup(input.slots, input.teamAName, input.locked) : null)),
+      .mutation(async ({ input, ctx }) => {
+        // Alla som får ändra i Lineup kan använda knappen; procenten visas bara för dem som ser PIR
+        const r = await balanceLineup(input.slots, input.teamAName, input.locked);
+        if (!r || (await canSeePir(ctx.session))) return r;
+        return { swaps: r.swaps, before: null, after: null };
+      }),
 
     /** Sparad vinstchans och utfall per match (styrelsen). */
     predictions: adminProcedure.query(() => listMatchPredictions()),
