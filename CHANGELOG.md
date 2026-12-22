@@ -7,6 +7,13 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.35.0 – 2026-12-22
+
+- **Matchprognosen i ord:** "Jämnt", "Vita favorit" eller "Vita storfavorit" (från 65 %), med procenten i mindre text.
+- **Prognosen räknar backarna:** insläppta mål mot väntat när backen spelar, jämfört med lagets snitt, med liten vikt som målvakten.
+- **Speltiden som i Lineup:** den som spelar mer än vanligt gör inte fler poäng för det, och ett lag med för få spelare släpper in lite mer. Byter en poängstark spelare lag, eller går till andra laget utan utbyte, syns det tydligt.
+- **"Ändrad … av":** Lineup visar vem som ändrade uppställningen sist – medlemmens förnamn och initial, "Styrelsen" med styrelsens lösenord eller länkens namn.
+
 ## 3.34.0 – 2026-12-21
 
 - **Matchprognosen omgjord:** räknar på spelarnas poäng per speltid × speltiden i matchen, lag mot lag. Byter en poängstark spelare lag ändras chansen tydligt, och Vita har inget fast övertag längre. Målvakten räknas lätt, och en tom målvaktsplats som en genomsnittlig målvakt.

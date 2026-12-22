@@ -4,12 +4,12 @@ import type { Player } from "@/lib/players";
 import { trpc } from "@/lib/trpc";
 import { isTeamAWhite } from "@shared/teams";
 
-/** Vad procenten betyder i ord. 63 % är en liten fördel, inte "63 % bättre". */
+/** Vad procenten betyder i ord. Säger vem som troligast vinner, inte hur mycket bättre laget är. */
 export function predictionText(a: number, teamAName: string, teamBName: string): string {
   const top = Math.max(a, 100 - a);
   if (top < 55) return "Jämnt";
-  const level = top < 65 ? "Liten fördel" : top < 75 ? "Fördel" : "Stor fördel";
-  return `${level} ${a > 50 ? teamAName : teamBName}`;
+  const team = a > 50 ? teamAName : teamBName;
+  return top < 65 ? `${team} favorit` : `${team} storfavorit`;
 }
 
 /** Experimentell vinstchans per lag (styrelsen). Räknas på servern: server/matchModel.ts. */
