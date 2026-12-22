@@ -276,8 +276,8 @@ export function MatchReportModal({ match, onClose }: { match: ReportMatch; onClo
       }));
       if (cancelled) { out.forEach((p) => p && URL.revokeObjectURL(p.url)); return; }
       setStarPosts((prev) => { prev.forEach((p) => p && URL.revokeObjectURL(p.url)); return [out[0] ?? null, out[1] ?? null, out[2] ?? null]; });
-      // Kort med riktigt foto är med som standard; märkeskort (utan sparat kort) får väljas till
-      setIncludeStars(out.map((p) => !!p?.hasCard));
+      // Alla stjärnkort är med som standard, även märkeskort utan foto (går att välja bort)
+      setIncludeStars(out.map((p) => !!p));
     })().catch((e) => console.error("[stjärnkort]", e)).finally(() => { if (!cancelled) setStarsLoading(false); });
     return () => { cancelled = true; };
   }, [savedCards.data, starsKey, data.whiteName, data.greenName, data.dateLine, match.teamWhiteScore, match.teamGreenScore]); // eslint-disable-line react-hooks/exhaustive-deps
