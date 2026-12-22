@@ -41,3 +41,22 @@ export function starCounts(matches: MatchLike[]): StarCount[] {
   }
   return [...by.values()].sort((a, b) => b.points - a.points || b.stars3 - a.stars3 || b.total - a.total);
 }
+
+type DatedMatch = MatchLike & { matchStartTime?: Date | string | null; matchEndTime?: Date | string | null; createdAt?: Date | string | null };
+const timeOf = (m: DatedMatch) => new Date((m.matchStartTime ?? m.matchEndTime ?? m.createdAt ?? 0) as string).getTime();
+
+/** Varje spelares snittpoäng för stjärnorna i matcherna före den här (för viktade stjärnor). */
+export function usualStarScores(matches: DatedMatch[], matchId: number): Record<string, number> {
+  const me = matches.find((m) => m.id === matchId);
+  if (!me) return {};
+  const before = matches.filter((m) => m.id !== matchId && timeOf(m) < timeOf(me));
+  const sum = new Map<string, { s: number; n: number }>();
+  for (const m of before) {
+    for (const c of starCandidates({ teamWhiteScore: m.teamWhiteScore, teamGreenScore: m.teamGreenScore, goalHistory: (m.goalHistory ?? []) as never, lineup: m.lineup as never })) {
+      const x = sum.get(c.key) ?? { s: 0, n: 0 };
+      x.s += c.score; x.n++;
+      sum.set(c.key, x);
+    }
+  }
+  return Object.fromEntries([...sum].map(([k, x]) => [k, x.s / x.n]));
+}

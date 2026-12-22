@@ -8,8 +8,8 @@ import { isTeamAWhite, teamName } from "@shared/teams";
 import { teamLogo, club, clubHeading } from "@shared/club";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
-import { starCandidates, autoStars, starLine, starStat, starCounts, type StarCandidate } from "@/lib/starsOfGame";
-import { X, Download, Copy, Share2, Loader2, Check, Star, RotateCcw, Plus } from "lucide-react";
+import { starCandidates, autoStars, weightedStars, starLine, starStat, starCounts, type StarCandidate } from "@/lib/starsOfGame";
+import { X, Download, Copy, Share2, Loader2, Check, Star, RotateCcw, Plus, Scale } from "lucide-react";
 import { toast } from "sonner";
 import { useSponsors, logoForName, randomSponsorName } from "@/lib/sponsors";
 import { goalsOldestFirst, winningGoalIndex } from "@shared/goalOrder";
@@ -189,6 +189,21 @@ export function MatchReportModal({ match, onClose }: { match: ReportMatch; onClo
   const resetStars = () => {
     setStarKeys(auto);
     persist({ stars: auto });
+  };
+  // Viktat: den som brukar få höga poäng får det lite svårare – sparas som ett handval
+  const [weighting, setWeighting] = useState(false);
+  const weightStars = async () => {
+    setWeighting(true);
+    try {
+      const usual = await utils.score.match.usualStarScores.fetch({ id: match.id });
+      const next = weightedStars(candidates, match.id, usual);
+      setStarKeys(next);
+      persist({ stars: next });
+    } catch (e) {
+      toast.error(`Kunde inte vikta: ${(e as Error).message}`);
+    } finally {
+      setWeighting(false);
+    }
   };
   const chooseSponsor = (name: string | null) => {
     setSponsorName(name);
@@ -427,7 +442,10 @@ export function MatchReportModal({ match, onClose }: { match: ReportMatch; onClo
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <p className="text-white/50 text-[11px] flex items-center gap-1"><Star className="w-3 h-3" /> Stars of the Game</p>
-                <button onClick={resetStars} className="text-[10px] text-sky-300/80 hover:text-sky-200 flex items-center gap-1"><RotateCcw className="w-3 h-3" /> Automatiskt</button>
+                <div className="flex items-center gap-3">
+                  <button onClick={() => void weightStars()} disabled={weighting} title="Den som brukar få höga poäng får det lite svårare, den som sällan gör poäng lite lättare. Sparas som ett handval." className="text-[10px] text-sky-300/80 hover:text-sky-200 flex items-center gap-1 disabled:opacity-50"><Scale className="w-3 h-3" /> Viktat</button>
+                  <button onClick={resetStars} className="text-[10px] text-sky-300/80 hover:text-sky-200 flex items-center gap-1"><RotateCcw className="w-3 h-3" /> Automatiskt</button>
+                </div>
               </div>
               <div className="space-y-1.5">
                 {[0, 1, 2].map((i) => (

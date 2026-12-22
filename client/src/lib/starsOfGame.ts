@@ -14,6 +14,11 @@ import { goalsOldestFirst, winningGoalIndex } from "@shared/goalOrder";
  *  - Räcker inte poängen till tre fylls det på med slumpade spelare – samma
  *    slump för samma match, så att valet inte hoppar runt.
  * Valet kan ändras för hand och sparas på matchen.
+ *
+ * Viktat (knapp i matchrapporten, Jerry 2026-12-22): den som brukar få höga poäng får det
+ * lite svårare – en del (STAR_WEIGHT) av spelarens snittpoäng i tidigare matcher dras av,
+ * för utespelare och målvakter. Den som gjort något behåller alltid lite poäng, och en
+ * hållen nolla ger fortfarande ★★★. Resultatet sparas som ett handval.
  */
 import { isTeamAWhite } from "@shared/teams";
 
@@ -201,4 +206,14 @@ export function starLine(c: StarCandidate, opts: { position?: boolean; stats?: b
   const head = pos ? `${who} (${pos})` : who;
   const stat = opts.stats === false ? "" : starStatWithGwg(c);
   return stat ? `${head} ${stat}` : head;
+}
+
+/** Andel av spelarens vanliga stjärnpoäng som dras av i viktade stjärnor */
+export const STAR_WEIGHT = 0.3;
+
+/** Viktade tre stjärnor: `usual` = spelarens snittpoäng i tidigare matcher (nyckel → poäng). */
+export function weightedStars(candidates: StarCandidate[], seed: number, usual: Record<string, number>): string[] {
+  const w = candidates.map((c) => ({ ...c, score: c.score > 0 ? Math.max(0.1, c.score - STAR_WEIGHT * (usual[c.key] ?? 0)) : c.score }));
+  w.sort((a, b) => b.score - a.score || b.goals - a.goals || b.assists - a.assists || a.name.localeCompare(b.name, "sv"));
+  return autoStars(w, seed);
 }

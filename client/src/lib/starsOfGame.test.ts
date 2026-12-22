@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { starCandidates, autoStars, starLine, goalkeeperGoals, starCounts } from "./starsOfGame";
+import { starCandidates, autoStars, weightedStars, starLine, goalkeeperGoals, starCounts } from "./starsOfGame";
 
 const lineup = {
   teamAName: "VITA",
@@ -95,5 +95,33 @@ describe("namn och nummer", () => {
     const c = starCandidates({ teamWhiteScore: 1, teamGreenScore: 0, goalHistory: [{ team: "white", scorer: "Jerry Paasovaara #63", scorerId: "p1" }], lineup });
     expect(starCounts(pick.call(null, []) as never)).toEqual([]);
     expect(starCounts(autoStars(c, 1).map((k) => c.find((x) => x.key === k)!))).toEqual([3, 2, 1]);
+  });
+});
+
+describe("Viktade stjärnor", () => {
+  // 3–2 till Vita: p1 gör 2 mål (6 p + vinst), p2 1 mål (GWG? nej), p3 2 mål för Gröna
+  const goals = [
+    { team: "white" as const, scorer: "Jerry Paasovaara #63", scorerId: "p1" },
+    { team: "green" as const, scorer: "Teddie Storm", scorerId: "p3" },
+    { team: "white" as const, scorer: "Hampus Bergman", scorerId: "p2" },
+    { team: "green" as const, scorer: "Teddie Storm", scorerId: "p3" },
+    { team: "white" as const, scorer: "Jerry Paasovaara #63", scorerId: "p1" },
+  ];
+  const c = starCandidates({ teamWhiteScore: 3, teamGreenScore: 2, goalHistory: goals, lineup });
+
+  it("utan historik blir det som automatiskt", () => {
+    expect(weightedStars(c, 5, {})).toEqual(autoStars(c, 5));
+  });
+
+  it("den som brukar få höga poäng får det svårare", () => {
+    const auto = autoStars(c, 5);
+    const top = auto[0];
+    const w = weightedStars(c, 5, { [top]: 40 });
+    expect(w[0]).not.toBe(top);
+  });
+
+  it("hållen nolla ger fortfarande ★★★", () => {
+    const sh = starCandidates({ teamWhiteScore: 1, teamGreenScore: 0, goalHistory: [{ team: "white" as const, scorer: "Hampus Bergman", scorerId: "p2" }], lineup });
+    expect(weightedStars(sh, 1, { gkW: 50 })[0]).toBe("gkW");
   });
 });

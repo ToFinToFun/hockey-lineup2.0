@@ -7,6 +7,7 @@ import { club } from "../../shared/club";
 import { resolvePeriods, toMonthDay, type MonthDayPeriods } from "../../shared/periods";
 import { getCurrentPeriods } from "../periodsConfig";
 import { scheduleLiveProfileRefresh } from "../cardProfile";
+import { usualStarScores } from "../starStats";
 import { unlockLineup } from "../lineupLock";
 import { hasTeam, trainingAt, listTrainingsWithoutMatch, unknownGoals } from "../trainingLineups";
 import { isOpponentPlayerId, opponentPlayerDbId } from "../../shared/matchSetup";
@@ -426,6 +427,11 @@ export const scoreRouter = router({
         scheduleLiveProfileRefresh(); // profilkort med statistik ritas om i bakgrunden
         return { success: true, players };
       }),
+
+    /** Snittpoäng för stjärnorna före matchen, per spelare (viktade stjärnor i matchrapporten). */
+    usualStarScores: moduleProcedure("matches", "report")
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => usualStarScores(await getAllMatchResults(), input.id)),
 
     /** Matchrapportens val: Stars of the Game och "presenteras av". */
     setReport: moduleProcedure("matches", "report")
