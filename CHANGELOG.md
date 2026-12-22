@@ -7,6 +7,11 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.37.0 – 2026-12-22
+
+- **Matchrapporten – Viktat:** ny knapp vid Stars of the Game. Den som brukar få höga poäng får det lite svårare och den som sällan gör poäng lite lättare (30 % av spelarens snitt i tidigare matcher dras av, även för målvakter; en hållen nolla ger fortfarande ★★★). Sparas som ett handval – av som standard och inga tidigare matcher ändras.
+- **Autodela jämna lag** är nu en våg-ikon bredvid Auto i stället för i kugghjulet, och kan användas av alla som kan använda Lineup. Procenten visas bara för dem som ser PIR.
+
 ## 3.36.0 – 2026-12-22
 
 - **Nytt PIR:** samma spelarvärden som matchprognosen. Poäng per speltid jämfört med sin position (backar till hälften), försvar för backar och målvakter (insläppta mot vad motståndarnas skyttar brukar göra) och plus/minus mot väntat med liten vikt. Under snittet drar bara ner till hälften. Vem som vann räknas inte längre – den som spelar i det vinnande laget får inte PIR för det.
