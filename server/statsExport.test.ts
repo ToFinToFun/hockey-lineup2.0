@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchLog } from "./statsExport";
+import { goalMinute, matchLog } from "./statsExport";
 
 const start = new Date("2026-10-22T20:00:00Z");
 const at = (min: number) => new Date(start.getTime() + min * 60000).toISOString();
@@ -43,5 +43,27 @@ describe("matchLog (Statistik → Export)", () => {
   it("motståndarens namn för externa matcher", () => {
     const [x] = matchLog([{ ...match, opponentId: 3 }], registry, new Map([[3, "Bodens HF"]]));
     expect(x.opponent).toBe("Bodens HF");
+  });
+});
+
+describe("goalMinute", () => {
+  // 22:00 svensk tid (vintertid) = 21:00 UTC
+  const kickoff = new Date("2026-12-22T21:00:00Z");
+  it("räknar klockslaget (svensk tid) från matchstart", () => {
+    expect(goalMinute("22:02:57", kickoff)).toBe(3);
+    expect(goalMinute("22:44:05", kickoff)).toBe(45);
+    expect(goalMinute("22:00:00", kickoff)).toBe(1);
+  });
+  it("klarar matcher över midnatt", () => {
+    expect(goalMinute("00:10:00", new Date("2026-12-22T22:30:00Z"))).toBe(41);
+  });
+  it("tar fullständiga tidpunkter också", () => {
+    expect(goalMinute("2026-12-22T21:09:30Z", kickoff)).toBe(10);
+  });
+  it("ger null utan start, utan tid och före start", () => {
+    expect(goalMinute("22:05:00", null)).toBeNull();
+    expect(goalMinute("", kickoff)).toBeNull();
+    expect(goalMinute("21:55:00", kickoff)).toBeNull();
+    expect(goalMinute("skräp", kickoff)).toBeNull();
   });
 });

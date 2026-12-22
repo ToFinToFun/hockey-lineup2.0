@@ -10,6 +10,7 @@ import { isTeamAWhite, normalizeTeamKey, type TeamKey } from "../shared/teams";
 import { normalizeGoalType } from "./playerHistory";
 import { starsOfMatch } from "./starStats";
 import { starCounts } from "../client/src/lib/starsOfGame";
+import { stockholmParts } from "../shared/activities";
 
 type Slot = { id?: string; name?: string; number?: string };
 export type ExportMatchInput = {
@@ -25,6 +26,30 @@ export interface ExportMatch {
   id: number; start: string; location: string; opponent: string | null; title: string;
   white: number; green: number; minutes: number;
   goals: ExportGoal[]; stars: string[]; /** Antal stjärnor per namn i stars (två nollor ger 3 på båda) */ starCounts: number[]; teams: Record<TeamKey, ExportLine[]>;
+}
+
+/**
+ * Målets minut räknat från matchstart (1 = första minuten), eller null.
+ * Tiden sparas som klockslag i svensk tid ("22:02:57", match_goals.time);
+ * äldre data kan ha en fullständig tidpunkt.
+ */
+export function goalMinute(time: string | undefined, start: Date | string | null | undefined): number | null {
+  if (!time || !start) return null;
+  const st = new Date(start);
+  if (!Number.isFinite(st.getTime())) return null;
+  let sec: number;
+  const clock = time.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (clock) {
+    const [h, mi] = stockholmParts(st).time.split(":").map(Number);
+    sec = Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3] ?? 0) - (h * 3600 + mi * 60 + st.getSeconds());
+    if (sec < -3600) sec += 86400; // efter midnatt
+  } else {
+    const t = new Date(time).getTime();
+    if (!Number.isFinite(t)) return null;
+    sec = (t - st.getTime()) / 1000;
+  }
+  if (sec < 0 || sec >= 240 * 60) return null;
+  return Math.floor(sec / 60) + 1;
 }
 
 const bare = (n: string | undefined) => (n ?? "").replace(/\s*#\d*\s*$/, "").trim();
@@ -52,17 +77,15 @@ export function matchLog(matches: ExportMatchInput[], registry: Map<string, stri
     // Målen i tidsordning, med ställningen efter varje mål
     const goals = goalsOldestFirst<{ team?: string; scorer?: string; scorerId?: string; assist?: string; assistId?: string; other?: string; timestamp?: string }>(m.goalHistory);
     const gwg = winningGoalIndex(m.goalHistory, m.teamWhiteScore, m.teamGreenScore);
-    const start = m.matchStartTime ? new Date(m.matchStartTime).getTime() : null;
     const run = { white: 0, green: 0 };
     const outGoals: ExportGoal[] = [];
     goals.forEach((g, i) => {
       const team = normalizeTeamKey(g.team);
       if (!team) return;
       run[team]++;
-      const t = g.timestamp ? new Date(g.timestamp).getTime() : NaN;
-      const minute = start != null && Number.isFinite(t) && t >= start ? Math.floor((t - start) / 60000) + 1 : null;
+      const minute = goalMinute(g.timestamp, m.matchStartTime);
       const type = normalizeGoalType(g.other) ?? (g.other && g.other.trim() ? g.other.trim() : "");
-      outGoals.push({ minute: minute != null && minute <= 240 ? minute : null, team, scorer: nameOf(g.scorerId, g.scorer), assist: nameOf(g.assistId, g.assist), type, score: `${run.white}–${run.green}`, gwg: i === gwg });
+      outGoals.push({ minute, team, scorer: nameOf(g.scorerId, g.scorer), assist: nameOf(g.assistId, g.assist), type, score: `${run.white}–${run.green}`, gwg: i === gwg });
     });
 
     // Lagen per kedja/backpar med uppskattad speltid (samma regler som i Lineup)
