@@ -80,7 +80,7 @@ Du hjälper redaktionen för **${PRESS_NAME}**, den påhittade lokaltidningen i 
 - Siffror: decimalkomma och ställningar som 5–3.
 
 ### Arbetsgång
-1. Läs underlaget och föreslå först **3–5 vinklar**: vad datan bär, vilken sidtyp som passar och en arbetsrubrik för var och en. Vänta sedan på att redaktören väljer. Skriv inte en hel text direkt.
+1. Läs underlaget och föreslå först **3–5 vinklar**: vad datan bär, vilken sidtyp som passar och en arbetsrubrik för var och en. Vänta sedan på att redaktören väljer. Skriv inte en hel text direkt. Börja gärna i \`Värt att skriva om\` under matcherna: händelser som räknats fram ur statistiken (hattrick, raka mål, vändningar, genombrott, lagbyten).
 2. Redaktören kan be om annan ton, längd eller sidtyp. Följ det.
 
 ### Format när du levererar en artikel, intervju eller förstasida
@@ -246,6 +246,7 @@ export function buildStatsExport(d: StatsExportData): string {
         out.push(`- ${g.minute != null ? `${g.minute}′` : "–"} ${g.score} ${team}: ${g.scorer || "okänd"}${g.assist ? ` (${g.assist})` : ""}${g.type ? ` [${g.type}]` : ""}${g.gwg ? " – matchvinnande" : ""}`);
       }
     } else out.push("Inga mål registrerade.");
+    if (m.storylines?.length) out.push("Värt att skriva om (räknat ur statistiken):", ...m.storylines.map((l) => `- ${l}`));
     if (m.stars.length) out.push(`Matchens stjärnor: ${m.stars.map((n, i) => `${"★".repeat(m.starCounts?.[i] ?? 3 - i)} ${n}`).join(", ")}`);
     for (const k of ["white", "green"] as const) {
       const lines = m.teams[k];

@@ -24,6 +24,20 @@ describe("fler rekord", () => {
     expect(by.ga60).toMatchObject({ who: "Målis" });
   });
 
+  it("största vändningen räknar upphämtning till oavgjort, men vinst går före vid lika underläge", () => {
+    const start = new Date(2026, 9, 1, 20, 0).toISOString();
+    const draw = computeExtraRecords([
+      m("A", 3, 2, ["green", "green", "white", "white", "white"], start),
+      m("B", 6, 6, [...Array(6).fill("white"), ...Array(6).fill("green")], start),
+    ], []).find((r) => r.key === "comeback");
+    expect(draw).toMatchObject({ value: "Från 6 måls underläge till oavgjort", who: "Gröna" });
+    const tie = computeExtraRecords([
+      m("A", 2, 2, ["green", "green", "white", "white"], start),
+      m("B", 3, 2, ["green", "green", "white", "white", "white"], start),
+    ], []).find((r) => r.key === "comeback");
+    expect(tie).toMatchObject({ value: "Från 2 måls underläge", who: "Vita", detail: "B · 3–2" });
+  });
+
   it("snabbaste målet räknar inte matcher där starttiden sattes från första målet", () => {
     const start = new Date(2026, 9, 1, 20, 0).toISOString();
     // Starttid med sekunder = klockan när första målet registrerades, inte träningens start

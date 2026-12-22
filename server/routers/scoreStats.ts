@@ -23,6 +23,8 @@ import { starCounts } from "../starStats";
 import { series, standings } from "../../shared/standings";
 import { finalStatus, setFinalWinner } from "../finalStats";
 import { matchLog } from "../statsExport";
+import { matchStorylines } from "../storylines";
+import { getCurrentPeriods } from "../periodsConfig";
 
 // ─── Helpers ────────────────────────────────────────────────────────
 
@@ -116,21 +118,25 @@ export function computeExtraRecords(
   let most: { n: number; team: "white" | "green"; m: (typeof matches)[number] } | null = null;
   for (const m of matches) for (const [team, n] of [["white", m.teamWhiteScore], ["green", m.teamGreenScore]] as const) if (!most || n > most.n) most = { n, team, m };
   if (most && most.n > 0) out.push({ key: "team_goals", label: "Flest mål av ett lag", value: `${most.n} mål`, who: teamName(most.team), detail: `${short(most.m.name)} · ${most.m.teamWhiteScore}–${most.m.teamGreenScore}`, matchId: most.m.id });
-  // Största vändningen: största underläge som vinnande lag vände
-  let comeback: { n: number; team: "white" | "green"; m: (typeof matches)[number] } | null = null;
+  // Största vändningen: största underläge som ett lag tog sig ur utan att förlora
+  // (vinst eller oavgjort). Vid lika stort underläge går vinsten före.
+  let comeback: { n: number; team: "white" | "green"; won: boolean; m: (typeof matches)[number] } | null = null;
   for (const m of matches) {
-    if (m.teamWhiteScore === m.teamGreenScore) continue;
-    const winner: "white" | "green" = m.teamWhiteScore > m.teamGreenScore ? "white" : "green";
-    let w = 0, l = 0, worst = 0;
-    for (const g of goalsOldestFirst<{ team?: string }>(m.goalHistory)) {
-      const k = normalizeTeamKey(g.team);
-      if (!k) continue;
-      if (k === winner) w++; else l++;
-      worst = Math.min(worst, w - l);
+    const draw = m.teamWhiteScore === m.teamGreenScore;
+    const sides: Array<"white" | "green"> = draw ? ["white", "green"] : [m.teamWhiteScore > m.teamGreenScore ? "white" : "green"];
+    for (const side of sides) {
+      let w = 0, l = 0, worst = 0;
+      for (const g of goalsOldestFirst<{ team?: string }>(m.goalHistory)) {
+        const k = normalizeTeamKey(g.team);
+        if (!k) continue;
+        if (k === side) w++; else l++;
+        worst = Math.min(worst, w - l);
+      }
+      const n = -worst;
+      if (n > 0 && (!comeback || n > comeback.n || (n === comeback.n && !draw && !comeback.won))) comeback = { n, team: side, won: !draw, m };
     }
-    if (worst < 0 && (!comeback || -worst > comeback.n)) comeback = { n: -worst, team: winner, m };
   }
-  if (comeback) out.push({ key: "comeback", label: "Största vändningen", value: `Från ${comeback.n} måls underläge`, who: teamName(comeback.team), detail: `${short(comeback.m.name)} · ${comeback.m.teamWhiteScore}–${comeback.m.teamGreenScore}`, matchId: comeback.m.id });
+  if (comeback) out.push({ key: "comeback", label: "Största vändningen", value: `Från ${comeback.n} måls underläge${comeback.won ? "" : " till oavgjort"}`, who: teamName(comeback.team), detail: `${short(comeback.m.name)} · ${comeback.m.teamWhiteScore}–${comeback.m.teamGreenScore}`, matchId: comeback.m.id });
   // Snabbaste målet: matchens första mål (målen sparas med det senaste först),
   // räknat i sekunder från matchstart så att 0:40 slår 0:55
   let fastest: { sec: number; min: number; who: string; m: (typeof matches)[number] } | null = null;
@@ -1084,10 +1090,17 @@ export const scoreStatsRouter = router({
 
   /** Matcherna i perioden i detalj (mål, stjärnor, lagen med speltid) – Statistik → Export, för Stålbladet */
   matchLog: moduleProcedure("media").input(dateRangeInput).query(async ({ input }) => {
-    const matches = filterMatchesByDate(await getAllMatchResults({ includeExternal: input?.includeExternal }), input?.from, input?.to);
+    const all = await getAllMatchResults({ includeExternal: input?.includeExternal });
+    const matches = filterMatchesByDate(all, input?.from, input?.to);
     const registry = new Map((await listPlayers()).map((p) => [p.id, p.name]));
     const opponents = new Map((await listOpponents(true)).map((o) => [o.id, o.name]));
-    return matchLog(matches as never, registry, opponents);
+    // "Värt att skriva om" räknas mot hela säsongen fram till periodens slut (en vecka
+    // eller månad ska kunna säga "första målet för säsongen"), inte bara perioden
+    const { seasonFrom, seasonTo } = await getCurrentPeriods();
+    const from = input?.from && input.from >= seasonFrom && input.from <= seasonTo ? seasonFrom : input?.from;
+    const context = matchLog(filterMatchesByDate(all, from, input?.to) as never, registry, opponents);
+    const lines = matchStorylines(context);
+    return matchLog(matches as never, registry, opponents).map((m) => ({ ...m, storylines: lines.get(m.id) ?? [] }));
   }),
 
   /** Team comparison (Vita vs Gröna) */
