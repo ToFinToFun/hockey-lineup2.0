@@ -1808,6 +1808,17 @@ function LineupBoard({ matchEditId }: { matchEditId: number | null }) {
           <Shuffle className={icon} />{label("Auto")}
         </button>
         )}
+        {pirVisible && !external && !matchMode && (
+        <button
+          onClick={() => void onBalanceClick()}
+          disabled={balanceMut.isPending}
+          title="Autodela jämna lag: byter spelare på samma sorts plats mellan lagen så att prognosen blir så jämn som möjligt. C och A byter inte lag. Går att ångra."
+          aria-label="Autodela jämna lag"
+          className={`${btn} ${withLabels ? "px-2 py-1.5" : "p-1.5"} bg-emerald-500 text-white hover:bg-emerald-400`}
+        >
+          <Scale className={icon} />
+        </button>
+        )}
         {!matchMode && (<>
         {isAdmin && (
         <button
@@ -2076,21 +2087,6 @@ function LineupBoard({ matchEditId }: { matchEditId: number | null }) {
                               <span className={`text-[9px] ${isLineupDark ? 'text-white/30' : 'text-gray-400'}`}>min</span>
                             </div>
                           </div>
-
-                          {/* Autodela jämna lag (de som ser PIR, internmatch) */}
-                          {pirVisible && !external && !matchMode && (
-                          <button
-                            onClick={() => { setShowHeaderMenu(false); void onBalanceClick(); }}
-                            disabled={balanceMut.isPending}
-                            title="Byter spelare på samma sorts plats mellan lagen så att prognosen blir så jämn som möjligt. C och A byter inte lag. Går att ångra."
-                            className={`w-full flex items-center gap-2.5 px-3 py-2 text-[11px] transition-all disabled:opacity-50 ${
-                              isLineupDark ? 'text-white/60 hover:bg-white/5' : 'text-gray-600 hover:bg-gray-100'
-                            }`}
-                          >
-                            <Scale className="w-4 h-4" />
-                            <span>Autodela jämna lag</span>
-                          </button>
-                          )}
 
                           {/* Separator */}
                           <div className={`my-1 border-t ${isLineupDark ? 'border-white/5' : 'border-gray-100'}`} />
