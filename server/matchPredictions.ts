@@ -27,14 +27,21 @@ export function predictFromEarlier(match: ModelMatch, matches: ModelMatch[]) {
 let cache: { key: string; model: MatchModel | null } | null = null;
 
 /** Prognosen för laget som visas i Lineup just nu (alla godkända internmatcher). */
-export async function predictLineup(slots: Record<string, string>, teamAName: string) {
+/** Prognosfunktion för uppställningar (plats → spelar-id) med dagens modell. Null utan underlag. */
+export async function lineupPredictor(teamAName: string) {
   await loadPirConfig();
   const opts = options();
   const key = `${await refreshMatchCacheVersion()}:${JSON.stringify(opts)}`;
   if (cache?.key !== key) cache = { key, model: trainMatchModel((await getAllMatchResults()).map(toModel), opts) };
+  const model = cache.model;
   // Spelarens position ur registret: den som står på en annan position räknas lite svagare
   const registry = await getRegistryMap();
-  return cache.model?.predict(Object.fromEntries(Object.entries(slots).map(([s, id]) => [s, { id, position: registry.get(id)?.position ?? null }])), teamAName) ?? null;
+  return (slots: Record<string, string>) =>
+    model?.predict(Object.fromEntries(Object.entries(slots).map(([s, id]) => [s, { id, position: registry.get(id)?.position ?? null }])), teamAName) ?? null;
+}
+
+export async function predictLineup(slots: Record<string, string>, teamAName: string) {
+  return (await lineupPredictor(teamAName))(slots);
 }
 
 /** Spara prognosen för en nyss spelad match. Får aldrig stoppa att matchen sparas. */

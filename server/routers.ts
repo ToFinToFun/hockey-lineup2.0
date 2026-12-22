@@ -32,6 +32,7 @@ import { scoreStatsRouter } from "./routers/scoreStats";
 import { getAllMatchResults, getConfigValue, setConfigValue, getMatchCacheVersion, refreshMatchCacheVersion } from "./scoreDb";
 import { calculatePIR, DEFAULT_PIR_WEIGHTS, pirParts, playerValues, type PirWeights } from "./pir";
 import { listMatchPredictions, predictLineup, saveMatchPrediction } from "./matchPredictions";
+import { balanceLineup } from "./teamBalance";
 import { analyzePir, sanitizeWeights, type PirAnalysis } from "./pirAnalysis";
 import { pirHistoryAll, type PirHistory } from "./pirHistory";
 import { getRegistryMap, getRegistryVersion, listPlayers } from "./playersDb";
@@ -1595,6 +1596,15 @@ export const appRouter = router({
     predictMatch: lineupOrModuleProcedure("stats", "cards", "players")
       .input(z.object({ teamAName: z.string().max(60), slots: z.record(z.string().max(40), z.string().min(1).max(64)).refine((s) => Object.keys(s).length <= 80) }))
       .query(async ({ input, ctx }) => ((await canSeePir(ctx.session)) ? predictLineup(input.slots, input.teamAName) : null)),
+
+    /** Autodela jämna lag: byten mellan lagen som ger en jämnare prognos (server/teamBalance.ts). */
+    balanceTeams: lineupOrModuleProcedure("stats", "cards", "players")
+      .input(z.object({
+        teamAName: z.string().max(60),
+        slots: z.record(z.string().max(40), z.string().min(1).max(64)).refine((s) => Object.keys(s).length <= 80),
+        locked: z.array(z.string().max(64)).max(80),
+      }))
+      .mutation(async ({ input, ctx }) => ((await canSeePir(ctx.session)) ? balanceLineup(input.slots, input.teamAName, input.locked) : null)),
 
     /** Sparad vinstchans och utfall per match (styrelsen). */
     predictions: adminProcedure.query(() => listMatchPredictions()),

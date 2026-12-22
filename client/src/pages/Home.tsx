@@ -57,7 +57,7 @@ import { useLineupDocSync } from "@/hooks/useLineupDocSync";
 import { useAuth } from "@/hooks/useAuth";
 import { MatchPredictionBar } from "@/components/MatchPredictionBar";
 import type { Player as PlayerType } from "@/lib/players";
-import { Newspaper, RefreshCw, TrendingUp, Link2, BookmarkPlus, X as XIconSmall, Wifi, WifiOff, Share2, FileText, Check, CalendarDays, Shuffle, PanelLeft, Columns3, Undo2, BarChart3, Settings, Sun, Moon, Home as HomeIcon, Users, FlaskConical, Wand2, Swords, RotateCcw, PencilLine } from "lucide-react";
+import { Newspaper, RefreshCw, TrendingUp, Link2, BookmarkPlus, X as XIconSmall, Wifi, WifiOff, Share2, FileText, Check, CalendarDays, Shuffle, PanelLeft, Columns3, Undo2, BarChart3, Settings, Sun, Moon, Home as HomeIcon, Users, FlaskConical, Wand2, Swords, RotateCcw, PencilLine, Scale } from "lucide-react";
 import { toast } from "sonner";
 import { useLineupTheme } from "@/hooks/useLineupTheme";
 import { useForwardColor } from "@/hooks/useForwardColor";
@@ -1016,6 +1016,44 @@ function LineupBoard({ matchEditId }: { matchEditId: number | null }) {
     const remaining = allPlayers.filter(p => !placedIds.has(p.id));
     setAvailablePlayers(remaining);
   }, [teamAName, teamBName, pushUndo, displayPirSettings]);
+
+  // Autodela jämna lag: byten mellan lagen som ger jämnare prognos (server/teamBalance.ts)
+  const balanceMut = trpc.pir.balanceTeams.useMutation();
+  const [balancePreview, setBalancePreview] = useState<{ lines: string[]; swaps: Array<{ slotA: string; slotB: string; idA: string; idB: string }> } | null>(null);
+  const onBalanceClick = useCallback(async () => {
+    const cur = lineupRef.current;
+    const slots = Object.fromEntries(Object.entries(cur).filter(([, p]) => p?.id && !isOpponentPlayerId(p.id)).map(([k, p]) => [k, p.id]));
+    const locked = Object.values(cur).filter((p) => p?.captainRole).map((p) => p.id);
+    try {
+      const r = await balanceMut.mutateAsync({ teamAName, slots, locked });
+      if (!r) { toast("För lite underlag för en prognos"); return; }
+      const pct = (v: number) => `${Math.round(v * 100)}–${100 - Math.round(v * 100)}`;
+      if (!r.swaps.length) { toast.success(`Redan så jämnt det går (${pct(r.before)})`, { duration: 3000 }); return; }
+      const name = (id: string) => Object.values(cur).find((p) => p.id === id)?.name ?? id;
+      setBalancePreview({
+        swaps: r.swaps,
+        lines: [
+          ...r.swaps.map((w) => `• ${name(w.idA)} ↔ ${name(w.idB)}`),
+          "",
+          `${teamAName}–${teamBName}: ${pct(r.before)} → ${pct(r.after)}`,
+        ],
+      });
+    } catch (err) {
+      toast.error(`Kunde inte räkna: ${(err as Error).message}`);
+    }
+  }, [teamAName, teamBName, balanceMut]);
+  const applyBalance = useCallback((swaps: Array<{ slotA: string; slotB: string; idA: string; idB: string }>) => {
+    pushUndo();
+    setLineup((prev) => {
+      const next = { ...prev };
+      for (const w of swaps) {
+        const a = next[w.slotA], b = next[w.slotB];
+        if (a?.id !== w.idA || b?.id !== w.idB) continue; // ändrat under tiden
+        next[w.slotA] = b; next[w.slotB] = a;
+      }
+      return next;
+    });
+  }, [pushUndo]);
 
   // Demo: simulera X anmälda spelare och kör auto-fördela
   const handleDemo = useCallback(() => {
@@ -2039,6 +2077,21 @@ function LineupBoard({ matchEditId }: { matchEditId: number | null }) {
                             </div>
                           </div>
 
+                          {/* Autodela jämna lag (de som ser PIR, internmatch) */}
+                          {pirVisible && !external && !matchMode && (
+                          <button
+                            onClick={() => { setShowHeaderMenu(false); void onBalanceClick(); }}
+                            disabled={balanceMut.isPending}
+                            title="Byter spelare på samma sorts plats mellan lagen så att prognosen blir så jämn som möjligt. C och A byter inte lag. Går att ångra."
+                            className={`w-full flex items-center gap-2.5 px-3 py-2 text-[11px] transition-all disabled:opacity-50 ${
+                              isLineupDark ? 'text-white/60 hover:bg-white/5' : 'text-gray-600 hover:bg-gray-100'
+                            }`}
+                          >
+                            <Scale className="w-4 h-4" />
+                            <span>Autodela jämna lag</span>
+                          </button>
+                          )}
+
                           {/* Separator */}
                           <div className={`my-1 border-t ${isLineupDark ? 'border-white/5' : 'border-gray-100'}`} />
 
@@ -2719,6 +2772,23 @@ function LineupBoard({ matchEditId }: { matchEditId: number | null }) {
             setAutoPreview(null);
             handleAutoDistribute(false, p);
             toast.success(doneMessage(p.diff), { action: { label: "Ångra", onClick: () => handleUndo() }, duration: 5000 });
+          }}
+        />
+      )}
+
+      {/* Autodela jämna lag: vilka byts? */}
+      {balancePreview && (
+        <ConfirmDialog
+          title="Autodela jämna lag"
+          message={["Byt lag:", ...balancePreview.lines].join("\n")}
+          confirmLabel="OK"
+          cancelLabel="Avbryt"
+          onCancel={() => setBalancePreview(null)}
+          onConfirm={() => {
+            const swaps = balancePreview.swaps;
+            setBalancePreview(null);
+            applyBalance(swaps);
+            toast.success(swaps.length === 1 ? "1 byte gjort" : `${swaps.length} byten gjorda`, { action: { label: "Ångra", onClick: () => handleUndo() }, duration: 5000 });
           }}
         />
       )}
