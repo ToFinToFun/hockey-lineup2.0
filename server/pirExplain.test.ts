@@ -29,7 +29,7 @@ describe.skipIf(!hasDb)("PIR-förklaring", () => {
     expect(e).not.toBeNull();
     expect(e!.history.outfield.length).toBeGreaterThanOrEqual(5);
     expect(e!.history.outfield.every((h) => h.result === "V")).toBe(true);
-    expect(e!.rating).toBe(e!.teamOnlyRating + e!.individual + e!.adjustment);
-    expect(e!.individual).toBeGreaterThan(0); // xa gjorde mål i varje match
+    expect(e!.rating).toBe(1000 + e!.attack + e!.defense + e!.plusMinus + e!.inactive + e!.adjustment);
+    expect(e!.attack).toBeGreaterThan(0); // xa gjorde mål i varje match
   });
 });

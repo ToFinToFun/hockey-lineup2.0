@@ -7,19 +7,14 @@
 import { pirThresholds } from "../shared/pirThresholds";
 import { matchPredictions, type MatchResult } from "../drizzle/schema";
 import { getDb } from "./db";
-import { MODEL_VERSION, trainMatchModel, type MatchModel, type ModelMatch } from "./matchModel";
+import { getRegistryMap } from "./playersDb";
+import { MODEL_VERSION, toModelMatch, trainMatchModel, type MatchModel, type ModelMatch } from "./matchModel";
 import { loadPirConfig } from "./pirConfig";
 import { getAllMatchesIncludingUnreviewed, getAllMatchResults, refreshMatchCacheVersion } from "./scoreDb";
 
 type Lineup = { teamAName?: string; lineup?: ModelMatch["slots"] } | null | undefined;
 
-function toModel(m: MatchResult): ModelMatch {
-  const l = m.lineup as Lineup;
-  return {
-    id: m.id, date: m.matchEndTime, white: m.teamWhiteScore, green: m.teamGreenScore,
-    slots: l?.lineup ?? {}, teamAName: l?.teamAName, goals: (m.goalHistory as ModelMatch["goals"] | null) ?? [],
-  };
-}
+const toModel = toModelMatch;
 
 const options = () => ({ minMatches: pirThresholds().backtestWarmup, minPlayerMatches: pirThresholds().minMatchesShow });
 
@@ -37,7 +32,9 @@ export async function predictLineup(slots: Record<string, string>, teamAName: st
   const opts = options();
   const key = `${await refreshMatchCacheVersion()}:${JSON.stringify(opts)}`;
   if (cache?.key !== key) cache = { key, model: trainMatchModel((await getAllMatchResults()).map(toModel), opts) };
-  return cache.model?.predict(Object.fromEntries(Object.entries(slots).map(([s, id]) => [s, { id }])), teamAName) ?? null;
+  // Spelarens position ur registret: den som står på en annan position räknas lite svagare
+  const registry = await getRegistryMap();
+  return cache.model?.predict(Object.fromEntries(Object.entries(slots).map(([s, id]) => [s, { id, position: registry.get(id)?.position ?? null }])), teamAName) ?? null;
 }
 
 /** Spara prognosen för en nyss spelad match. Får aldrig stoppa att matchen sparas. */

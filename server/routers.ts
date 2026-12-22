@@ -30,7 +30,7 @@ import { listSponsors, createSponsor, updateSponsor, deleteSponsor, moveSponsor,
 import { scoreRouter } from "./routers/score";
 import { scoreStatsRouter } from "./routers/scoreStats";
 import { getAllMatchResults, getConfigValue, setConfigValue, getMatchCacheVersion, refreshMatchCacheVersion } from "./scoreDb";
-import { calculatePIR, DEFAULT_PIR_WEIGHTS, type PirWeights } from "./pir";
+import { calculatePIR, DEFAULT_PIR_WEIGHTS, pirParts, playerValues, type PirWeights } from "./pir";
 import { listMatchPredictions, predictLineup, saveMatchPrediction } from "./matchPredictions";
 import { analyzePir, sanitizeWeights, type PirAnalysis } from "./pirAnalysis";
 import { pirHistoryAll, type PirHistory } from "./pirHistory";
@@ -129,10 +129,12 @@ async function getPirHistory(playerKey: string): Promise<PirHistory> {
 export interface PirExplanation {
   playerKey: string;
   rating: number;
-  /** Betyget om bara lagresultaten räknats (utan mål/assist/målvaktsbonus) */
-  teamOnlyRating: number;
-  /** Mål-, assist- och målvaktsbonusarnas bidrag */
-  individual: number;
+  /** Delarna i PIR-poäng (server/pir.ts pirParts): poäng, försvar, plus/minus mot väntat */
+  attack: number;
+  defense: number;
+  plusMinus: number;
+  /** Den som inte spelat på länge dras mot 1000 */
+  inactive: number;
   adjustment: number;
   /** Betyget per roll efter var och en av spelarens matcher (äldst först) */
   history: PirHistory;
@@ -146,19 +148,18 @@ async function explainPir(playerKey: string): Promise<PirExplanation | null> {
   const me = all.find((r) => r.playerKey === playerKey);
   if (!me) return null;
 
-  const { weights, adjustments } = await loadPirConfig();
-  const matches = await getAllMatchResults();
-  const teamOnly = calculatePIR(matches, { weights: { goal: 0, assist: 0, goalkeeper: 0, halfLifeDays: weights.halfLifeDays }, skipTrend: true })
-    .find((r) => r.playerKey === playerKey);
-
+  // Delarna för rollen som betyget gäller (den spelaren haft mest)
+  const values = playerValues(await getAllMatchResults());
+  const gk = me.goalkeeperMatchesPlayed > me.outfieldMatchesPlayed;
+  const v = values.get(gk ? `${playerKey}#gk` : playerKey);
+  const parts = v ? pirParts(v) : { attack: 0, defense: 0, plusMinus: 0 };
+  const [attack, defense, plusMinus] = [parts.attack, parts.defense, parts.plusMinus].map(Math.round);
   const history = await getPirHistory(playerKey);
-
-  const teamOnlyRating = teamOnly?.rating ?? 1000;
   const result: PirExplanation = {
     playerKey,
     rating: me.rating,
-    teamOnlyRating,
-    individual: me.rating - me.adjustment - teamOnlyRating,
+    attack, defense, plusMinus,
+    inactive: me.rating - me.adjustment - 1000 - attack - defense - plusMinus,
     adjustment: me.adjustment,
     history,
   };

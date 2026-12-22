@@ -21,9 +21,9 @@ vi.mock("@/lib/trpc", () => {
           thresholdLimits: { minMatchesShow: [1, 20], fullConfidence: [1, 50], newcomerMatches: [0, 50], backtestWarmup: [1, 30], minMatchesForSuggestion: [3, 50] },
         }) },
         predictions: { useQuery: () => q([]) },
-        analysis: { useQuery: () => q({ current: { metrics: { matches: 20, hitRate: 0.6, brier: 0.22, coverage: 0.8, calibration: [] } }, teamOnly: { brier: 0.24, hitRate: 0.55 } }) },
+        analysis: { useQuery: () => q({ current: { metrics: { matches: 20, hitRate: 0.6, brier: 0.22, coverage: 0.8, calibration: [] } } }) },
         getRatings: { useQuery: () => q(ratings) },
-        explain: { useQuery: () => q({ playerKey: "p1", rating: 1060, teamOnlyRating: 1030, individual: 30, adjustment: 0,
+        explain: { useQuery: () => q({ playerKey: "p1", rating: 1060, attack: 30, defense: 0, plusMinus: 30, inactive: 0, adjustment: 0,
           history: { outfield: [
             { matchId: 1, date: "2026-09-01T20:00:00Z", rating: 1010, result: "V", score: [4, 2], provisional: false },
             { matchId: 2, date: "2026-09-08T20:00:00Z", rating: 1060, result: "V", score: [5, 1], provisional: false },
@@ -68,7 +68,7 @@ describe("Inställningar", () => {
     expect(screen.getByRole("radio", { name: /Bara styrelsen/ }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByText("Kalle"));
     expect(screen.getByText(/Varför 1060/)).toBeTruthy();
-    expect(screen.getAllByText("+30").length).toBe(2); // lagresultat och egna insatser
+    expect(screen.getAllByText("+30").length).toBe(2); // poäng och plus/minus
     r.unmount();
     r = show("perioder");
     expect(screen.getByText("Grundserien", { exact: false })).toBeTruthy();

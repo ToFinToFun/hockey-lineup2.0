@@ -28,6 +28,7 @@
 
 import { pirThresholds, FORM_MATCHES, FORM_MIN_MATCHES } from "../shared/pirThresholds";
 import { isTeamAWhite as teamAIsWhite, normalizeTeamKey } from "../shared/teams";
+import { toModelMatch, trainMatchModel, type PlayerValue } from "./matchModel";
 import type { MatchResult } from "../drizzle/schema";
 
 // ─── Types ─────────────────────────────────────────────────────────
@@ -134,23 +135,13 @@ interface MatchPlayerData {
 
 // ─── Constants ─────────────────────────────────────────────────────
 
-/** Base K-factor for rating adjustments */
-const BASE_K = 32;
 
-/** K-factor multiplier for newcomers (first N matches) */
-const NEWCOMER_K_MULTIPLIER = 1.8;
 
-// Nykomlingsgräns, full säkerhet och visningsgräns kan ändras i Inställningar → PIR
-// (shared/pirThresholds.ts); standard 10, 10 och 3 matcher.
 
-/** Number of iterations for convergence */
-const ITERATIONS = 20;
 
 /** Starting rating */
 const INITIAL_RATING = 1000;
 
-/** Time decay half-life in days (matches older than this have ~50% weight) */
-const DECAY_HALF_LIFE_DAYS = 90;
 
 // Formpilen: FORM_MATCHES och FORM_MIN_MATCHES i shared/pirThresholds.ts
 
@@ -263,68 +254,9 @@ function expectedScore(ratingA: number, ratingB: number): number {
   return 1 / (1 + Math.pow(10, (ratingB - ratingA) / 400));
 }
 
-/**
- * Compute the average rating of a team.
- */
-function teamAvgRating(team: string[], ratings: Map<string, number>): number {
-  if (team.length === 0) return INITIAL_RATING;
-  let sum = 0;
-  for (const p of team) {
-    sum += ratings.get(p) ?? INITIAL_RATING;
-  }
-  return sum / team.length;
-}
 
-/**
- * Time decay weight: exponential decay based on days since match.
- * Returns value between 0 and 1 (1 = today, 0.5 = half-life days ago).
- */
-function timeDecayWeight(matchDate: Date, now: Date, halfLifeDays = DECAY_HALF_LIFE_DAYS): number {
-  const daysSince = Math.max(0, (now.getTime() - matchDate.getTime()) / (1000 * 60 * 60 * 24));
-  return Math.pow(0.5, daysSince / halfLifeDays);
-}
 
-/**
- * Individuell bonus per spelare i en match (mål, assist, målvaktsinsats).
- * Poängen nollsummeras inom positionen – forwards mot forwards och backar mot
- * backar – så att backar, som gör färre poäng, inte hamnar under bara för att
- * de spelar back. Målvaktens bonus är redan relativ (mot snittet av insläppta
- * mål) och nollsummeras inte.
- */
-function individualBonuses(m: MatchPlayerData, weights: PirWeights, avgGoalsPerTeam: number): Map<string, number> {
-  const bonus = new Map<string, number>();
-  const groups = new Map<"fwd" | "def", string[]>([["fwd", []], ["def", []]]);
-  for (const p of [...m.whiteTeam, ...m.greenTeam]) {
-    if (m.playerRoles.get(p) === "goalkeeper") {
-      const conceded = m.whiteTeam.includes(p) ? m.greenScore : m.whiteScore;
-      bonus.set(p, weights.goalkeeper * (avgGoalsPerTeam - conceded));
-      continue;
-    }
-    const pts = m.points.get(p);
-    bonus.set(p, pts ? weights.goal * pts.goals + weights.assist * pts.assists : 0);
-    groups.get(m.defenders.has(p) ? "def" : "fwd")!.push(p);
-  }
-  for (const members of groups.values()) {
-    if (members.length === 0) continue;
-    const mean = members.reduce((s, p) => s + bonus.get(p)!, 0) / members.length;
-    for (const p of members) bonus.set(p, bonus.get(p)! - mean);
-  }
-  return bonus;
-}
 
-/**
- * K-factor for a player based on their experience.
- * Newcomers have higher K-factor for faster convergence.
- */
-function playerKFactor(matchesPlayed: number): number {
-  if (matchesPlayed < pirThresholds().newcomerMatches) {
-    // Linear interpolation from NEWCOMER_K_MULTIPLIER down to 1.0
-    const progress = matchesPlayed / pirThresholds().newcomerMatches;
-    const multiplier = NEWCOMER_K_MULTIPLIER - (NEWCOMER_K_MULTIPLIER - 1) * progress;
-    return BASE_K * multiplier;
-  }
-  return BASE_K;
-}
 
 /**
  * Determine trend label from trend value.
@@ -337,34 +269,6 @@ function getTrendLabel(trend: number): PIRResult["trendLabel"] {
   return "stable";
 }
 
-/**
- * Spelarens prestation i varje match (äldst först): lagresultatet mot det
- * förväntade utifrån betygen, plus individuell bonus (mål, assist,
- * målvaktsinsats) – samma delar som betyget byggs av, utan tidsvikt.
- */
-function matchPerformances(
-  matchData: MatchPlayerData[],
-  ratings: Map<string, number>,
-  weights: PirWeights,
-  avgGoalsPerTeam: number,
-): Map<string, Array<{ role: MatchRole; value: number }>> {
-  const out = new Map<string, Array<{ role: MatchRole; value: number }>>();
-  for (const m of matchData) {
-    const bonus = individualBonuses(m, weights, avgGoalsPerTeam);
-    const expWhite = expectedScore(teamAvgRating(m.whiteTeam, ratings), teamAvgRating(m.greenTeam, ratings));
-    const actWhite = m.whiteScore > m.greenScore ? 1 : m.whiteScore < m.greenScore ? 0 : 0.5;
-    const margin = 1 + Math.min(Math.abs(m.whiteScore - m.greenScore), 5) * 0.1;
-    for (const [team, actual, expected] of [[m.whiteTeam, actWhite, expWhite], [m.greenTeam, 1 - actWhite, 1 - expWhite]] as const) {
-      for (const p of team) {
-        const value = (BASE_K * margin / Math.sqrt(team.length)) * (actual - expected) + (bonus.get(p) ?? 0);
-        const list = out.get(p) ?? [];
-        list.push({ role: m.playerRoles.get(p) ?? "outfield", value });
-        out.set(p, list);
-      }
-    }
-  }
-  return out;
-}
 
 /**
  * Formen: summan av de senaste FORM_MATCHES matcherna minus vad spelaren
@@ -379,116 +283,57 @@ export function formTrend(perf: Array<{ value: number }>): number {
   return Math.round(recent - avg * FORM_MATCHES);
 }
 
-// ─── Core Rating Engine ───────────────────────────────────────────
+// ─── Spelarvärden → PIR ────────────────────────────────────────────
 
-/**
- * Run the iterative Elo calculation on a set of matches.
- * Returns final ratings map.
- */
-function runEloIterations(
-  matchData: MatchPlayerData[],
-  allPlayers: Set<string>,
-  now: Date,
-  useTimeDecay: boolean,
-  matchCountMap?: Map<string, number>,
-  weights: PirWeights = DEFAULT_PIR_WEIGHTS,
-  avgGoalsPerTeam = 0,
-  iterations = ITERATIONS,
-): Map<string, number> {
-  // Individuella bonusar beror inte på betygen – räkna dem en gång.
-  const bonusByMatch = new Map<number, Map<string, number>>();
-  for (const m of matchData) bonusByMatch.set(m.matchId, individualBonuses(m, weights, avgGoalsPerTeam));
+/** PIR-poäng per mål per match över positionens snitt */
+const PIR_SCALE = 75;
+/** Backarnas poäng räknas till hälften (de bedöms mest på försvaret) */
+const BACK_POINTS = 0.5;
+/** Plus/minus mot väntat räknas lätt (osäkert med få matcher) */
+const PLUS_MINUS = 0.3;
+/** Under snittet drar bara ner till hälften – den som gör lite poäng blir inte "dålig" */
+const BELOW = 0.5;
 
-  const ratings = new Map<string, number>();
-  for (const p of allPlayers) {
-    ratings.set(p, INITIAL_RATING);
-  }
-
-  // Track per-player match count during iterations (for newcomer K-factor)
-  const iterMatchCount = new Map<string, number>();
-  for (const p of allPlayers) {
-    iterMatchCount.set(p, 0);
-  }
-
-  for (let iter = 0; iter < iterations; iter++) {
-    const newRatings = new Map<string, number>();
-    for (const p of allPlayers) {
-      newRatings.set(p, INITIAL_RATING);
-    }
-
-    // Reset match counts for this iteration
-    for (const p of allPlayers) {
-      iterMatchCount.set(p, 0);
-    }
-
-    for (const m of matchData) {
-      const whiteAvg = teamAvgRating(m.whiteTeam, ratings);
-      const greenAvg = teamAvgRating(m.greenTeam, ratings);
-
-      const expectedWhite = expectedScore(whiteAvg, greenAvg);
-      const expectedGreen = 1 - expectedWhite;
-
-      let actualWhite: number;
-      let actualGreen: number;
-      if (m.whiteScore > m.greenScore) {
-        actualWhite = 1;
-        actualGreen = 0;
-      } else if (m.greenScore > m.whiteScore) {
-        actualWhite = 0;
-        actualGreen = 1;
-      } else {
-        actualWhite = 0.5;
-        actualGreen = 0.5;
-      }
-
-      // Score margin bonus
-      const scoreDiff = Math.abs(m.whiteScore - m.greenScore);
-      const marginMultiplier = 1 + Math.min(scoreDiff, 5) * 0.1;
-
-      // Time decay weight
-      const decayW = useTimeDecay ? timeDecayWeight(m.matchDate, now, weights.halfLifeDays) : 1;
-      const bonus = bonusByMatch.get(m.matchId)!;
-
-      // Update white team
-      for (const p of m.whiteTeam) {
-        const mc = iterMatchCount.get(p) ?? 0;
-        iterMatchCount.set(p, mc + 1);
-        const k = playerKFactor(matchCountMap?.get(p) ?? mc) * marginMultiplier * decayW / Math.sqrt(m.whiteTeam.length);
-        const current = newRatings.get(p) ?? INITIAL_RATING;
-        newRatings.set(p, current + k * (actualWhite - expectedWhite) + decayW * (bonus.get(p) ?? 0));
-      }
-
-      // Update green team
-      for (const p of m.greenTeam) {
-        const mc = iterMatchCount.get(p) ?? 0;
-        iterMatchCount.set(p, mc + 1);
-        const k = playerKFactor(matchCountMap?.get(p) ?? mc) * marginMultiplier * decayW / Math.sqrt(m.greenTeam.length);
-        const current = newRatings.get(p) ?? INITIAL_RATING;
-        newRatings.set(p, current + k * (actualGreen - expectedGreen) + decayW * (bonus.get(p) ?? 0));
-      }
-    }
-
-    for (const [p, r] of newRatings) {
-      ratings.set(p, r);
-    }
-  }
-
-  return ratings;
+export interface PirParts {
+  /** Poäng över positionens snitt */
+  attack: number;
+  /** Färre insläppta än väntat (backar och målvakter) */
+  defense: number;
+  /** Lagets målskillnad mot väntat när spelaren är med */
+  plusMinus: number;
 }
 
-/** Matchen med rollnycklar: "id#gk" för målvakter, "id#out" för utespelare. */
-function toRoleKeys(m: MatchPlayerData): MatchPlayerData {
-  const key = (p: string) => `${p}#${m.playerRoles.get(p) === "goalkeeper" ? "gk" : "out"}`;
-  const mapKeys = <T,>(src: Map<string, T>) => new Map([...src].filter(([p]) => m.playerRoles.has(p)).map(([p, v]) => [key(p), v] as [string, T]));
-  return {
-    ...m,
-    whiteTeam: m.whiteTeam.map(key),
-    greenTeam: m.greenTeam.map(key),
-    playerRoles: new Map([...m.playerRoles].map(([p, r]) => [key(p), r] as [string, MatchRole])),
-    defenders: new Set([...m.defenders].map(key)),
-    points: mapKeys(m.points),
-    playerNames: mapKeys(m.playerNames),
+/** Delarna i PIR-poäng (summan + 1000 = betyget, före manuell justering). */
+export function pirParts(v: PlayerValue): PirParts {
+  const parts = {
+    attack: v.attack * (v.pos === "B" ? BACK_POINTS : 1),
+    defense: v.defense,
+    plusMinus: v.role === "goalkeeper" ? 0 : PLUS_MINUS * v.plusMinus,
   };
+  const sum = parts.attack + parts.defense + parts.plusMinus;
+  const k = PIR_SCALE * (sum < 0 ? BELOW : 1);
+  return { attack: parts.attack * k, defense: parts.defense * k, plusMinus: parts.plusMinus * k };
+}
+
+const ratingOf = (v: PlayerValue | undefined) => {
+  if (!v) return INITIAL_RATING;
+  const p = pirParts(v);
+  return INITIAL_RATING + p.attack + p.defense + p.plusMinus;
+};
+
+/** Formen: snittet av de senaste FORM_MATCHES matcherna mot snittet av de tidigare, i PIR-poäng. */
+function valueTrend(v: PlayerValue | undefined): number {
+  const list = v?.perMatch ?? [];
+  if (list.length < FORM_MIN_MATCHES) return 0;
+  const val = (x: PlayerValue["perMatch"][number]) =>
+    PIR_SCALE * (x.attack * (v!.pos === "B" ? BACK_POINTS : 1) + x.defense + (v!.role === "goalkeeper" ? 0 : PLUS_MINUS * x.plusMinus));
+  const avg = (l: typeof list) => l.reduce((s, x) => s + val(x), 0) / l.length;
+  return Math.round(avg(list.slice(-FORM_MATCHES)) - avg(list.slice(0, -FORM_MATCHES)));
+}
+
+/** Spelarvärdena från matchmodellen (samma som prognosen), per roll: "id" ute och "id#gk" i mål. */
+export function playerValues(matches: MatchResult[]): Map<string, PlayerValue> {
+  return trainMatchModel(matches.map(toModelMatch), { minMatches: 1, minPlayerMatches: 0 })?.players() ?? new Map();
 }
 
 /** Den som inte spelat på länge dras mot 1000 (högst MAX_INACTIVITY_DECAY). */
@@ -510,18 +355,14 @@ function applyInactivityDecay(ratings: Map<string, number>, key: string, lastMat
  * and dual goalkeeper/outfield ratings.
  */
 export function calculatePIR(matches: MatchResult[], options: PirOptions = {}): PIRResult[] {
-  return calculatePIRFromData(extractMatchData(matches), options);
+  return calculatePIRFromData(extractMatchData(matches), playerValues(matches), options);
 }
 
-function calculatePIRFromData(matchData: MatchPlayerData[], options: PirOptions = {}): PIRResult[] {
+function calculatePIRFromData(matchData: MatchPlayerData[], values: Map<string, PlayerValue>, options: PirOptions = {}): PIRResult[] {
   if (matchData.length === 0) return [];
 
   const now = options.now ?? new Date();
-  const weights = options.weights ?? DEFAULT_PIR_WEIGHTS;
   const adjustments = options.adjustments ?? {};
-  const avgGoalsPerTeam = matchData.reduce((s, m) => s + m.whiteScore + m.greenScore, 0) / (matchData.length * 2);
-  const elo = (data: MatchPlayerData[], decay: boolean, counts: Map<string, number>) =>
-    runEloIterations(data, allPlayers, now, decay, counts, weights, avgGoalsPerTeam, options.iterations ?? ITERATIONS);
 
   // Collect all unique players
   const allPlayers = new Set<string>();
@@ -589,37 +430,20 @@ function calculatePIRFromData(matchData: MatchPlayerData[], options: PirOptions 
     }
   }
 
-  // Build match count map for newcomer K-factor
-  const matchCountMap = new Map<string, number>();
-  for (const [p, s] of stats) {
-    matchCountMap.set(p, s.played);
-  }
-
-  // ── Overall rating (with time decay) ──
-  const overallRatings = elo(matchData, true, matchCountMap);
-
   // Antal matcher per spelare (visas som recentMatchesPlayed)
   const playerRecentCount = new Map<string, number>();
   for (const [p, st] of stats) playerRecentCount.set(p, Math.min(st.played, FORM_MATCHES));
 
-  // ── Rollbetyg: målvakt och utespelare var för sig ──
-  // Varje spelare har ett betyg per roll ("id#gk" / "id#out"). I en match
-  // används rollens betyg för lagstyrkan, och bara den rollens betyg ändras –
-  // målvaktsmatcher påverkar alltså inte utespelarbetyget och tvärtom.
-  const roleData = matchData.map(toRoleKeys);
-  const rolePlayers = new Set<string>();
-  const roleCounts = new Map<string, number>();
-  for (const m of roleData) {
-    for (const p of [...m.whiteTeam, ...m.greenTeam]) {
-      rolePlayers.add(p);
-      roleCounts.set(p, (roleCounts.get(p) ?? 0) + 1);
-    }
+  // ── Betyg per roll ("id#out" ute, "id#gk" i mål) och totalt (den roll spelaren haft mest) ──
+  const roleRatings = new Map<string, number>();
+  const overallRatings = new Map<string, number>();
+  for (const p of allPlayers) {
+    const rs = roleStats.get(p)!;
+    roleRatings.set(`${p}#out`, ratingOf(values.get(p)));
+    roleRatings.set(`${p}#gk`, ratingOf(values.get(`${p}#gk`)));
+    overallRatings.set(p, rs.gkPlayed > rs.outPlayed ? roleRatings.get(`${p}#gk`)! : roleRatings.get(`${p}#out`)!);
   }
-  const roleRatings = runEloIterations(roleData, rolePlayers, now, true, roleCounts, weights, avgGoalsPerTeam, options.iterations ?? ITERATIONS);
-
-  // ── Form (pilen): prestation per match mot förväntan ──
-  const form = options.skipTrend ? null : matchPerformances(matchData, overallRatings, weights, avgGoalsPerTeam);
-  const roleForm = options.skipTrend ? null : matchPerformances(roleData, roleRatings, weights, avgGoalsPerTeam);
+  const trendOf = (p: string, role: "gk" | "out") => (options.skipTrend ? 0 : valueTrend(values.get(role === "gk" ? `${p}#gk` : p)));
 
   // ── Apply inactivity decay ──
   for (const p of allPlayers) {
@@ -635,7 +459,7 @@ function calculatePIRFromData(matchData: MatchPlayerData[], options: PirOptions 
     const s = stats.get(p)!;
     const rs = roleStats.get(p)!;
     const rating = Math.round(overallRatings.get(p) ?? INITIAL_RATING);
-    const trend = form ? formTrend(form.get(p) ?? []) : 0;
+    const trend = trendOf(p, rs.gkPlayed > rs.outPlayed ? "gk" : "out");
     const recentRating = rating + trend;
     const daysSince = s.lastMatchDate.getTime() > 0
       ? Math.round((now.getTime() - s.lastMatchDate.getTime()) / (1000 * 60 * 60 * 24))
@@ -658,7 +482,7 @@ function calculatePIRFromData(matchData: MatchPlayerData[], options: PirOptions 
 
     if (rs.gkPlayed >= (options.provisionalRoles ? 1 : pirThresholds().minMatchesShow)) {
       goalkeeperRating = Math.round(roleRatings.get(`${p}#gk`) ?? INITIAL_RATING);
-      goalkeeperTrend = roleForm ? formTrend(roleForm.get(`${p}#gk`) ?? []) : 0;
+      goalkeeperTrend = trendOf(p, "gk");
       goalkeeperTrendLabel = getTrendLabel(goalkeeperTrend);
       goalkeeperConfidence = Math.min(rs.gkPlayed / pirThresholds().fullConfidence, 1);
     }
@@ -671,7 +495,7 @@ function calculatePIRFromData(matchData: MatchPlayerData[], options: PirOptions 
 
     if (rs.outPlayed >= (options.provisionalRoles ? 1 : pirThresholds().minMatchesShow)) {
       outfieldRating = Math.round(roleRatings.get(`${p}#out`) ?? INITIAL_RATING);
-      outfieldTrend = roleForm ? formTrend(roleForm.get(`${p}#out`) ?? []) : 0;
+      outfieldTrend = trendOf(p, "out");
       outfieldTrendLabel = getTrendLabel(outfieldTrend);
       outfieldConfidence = Math.min(rs.outPlayed / pirThresholds().fullConfidence, 1);
     }
@@ -774,44 +598,23 @@ export interface BacktestPoint {
  */
 export async function backtestPIR(
   matches: MatchResult[],
-  weights: PirWeights,
+  _weights?: PirWeights,
   warmup = pirThresholds().backtestWarmup,
   yieldFn: () => Promise<void> = async () => {},
 ): Promise<BacktestPoint[]> {
-  const data = extractMatchData(matches);
+  const data = matches.map(toModelMatch).filter((m) => Object.keys(m.slots).length).sort((a, b) => a.date.getTime() - b.date.getTime());
   const points: BacktestPoint[] = [];
-  // Räkna om betygen före varje match i början, sedan glesare (högst ~60
-  // omräkningar) – annars växer tiden kvadratiskt med antalet matcher.
-  const step = Math.max(1, Math.ceil((data.length - warmup) / 60));
-  let ratings = new Map<string, PIRResult>();
   for (let i = warmup; i < data.length; i++) {
+    await yieldFn();
     const m = data[i];
-    if ((i - warmup) % step === 0) {
-      await yieldFn();
-      ratings = new Map(
-        calculatePIRFromData(data.slice(0, i), { weights, now: m.matchDate, skipTrend: true, iterations: 8 })
-          .map((r) => [r.playerKey, r])
-      );
-    }
-    let known = 0;
-    const strength = (team: string[]) =>
-      team.reduce((sum, p) => {
-        const r = ratings.get(p);
-        if (!r) return sum + INITIAL_RATING;
-        if (r.matchesPlayed < pirThresholds().minMatchesShow) return sum + INITIAL_RATING + r.adjustment;
-        known++;
-        const role = m.playerRoles.get(p);
-        const v = role === "goalkeeper" ? r.goalkeeperRating ?? r.rating : r.outfieldRating ?? r.rating;
-        return sum + v;
-      }, 0) / Math.max(1, team.length);
-    const white = strength(m.whiteTeam);
-    const green = strength(m.greenTeam);
+    const p = trainMatchModel(data.slice(0, i), { minMatches: 1, minPlayerMatches: pirThresholds().minMatchesShow })?.predict(m.slots, m.teamAName);
+    if (!p) continue;
     points.push({
-      matchId: m.matchId,
-      matchDate: m.matchDate,
-      pWhite: expectedScore(white, green),
-      outcome: m.whiteScore > m.greenScore ? 1 : m.whiteScore < m.greenScore ? 0 : 0.5,
-      coverage: known / (m.whiteTeam.length + m.greenTeam.length),
+      matchId: m.id,
+      matchDate: m.date,
+      pWhite: p.whiteWin,
+      outcome: m.white > m.green ? 1 : m.white < m.green ? 0 : 0.5,
+      coverage: p.coverage,
     });
   }
   return points;
