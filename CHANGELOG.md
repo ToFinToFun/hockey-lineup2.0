@@ -7,6 +7,12 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.38.0 – 2026-12-23
+
+- **Statistik → Export – "Värt att skriva om":** under varje match listas det som statistiken kan peka ut till Stålbladet: hattrick (och om målen kom i följd), första målet för säsongen och genombrott, ett lags raka mål, vändningar och upphämtningar, avgjord med ett mål, sent matchvinnande mål, säsongens största seger, nollor och första matchen i den andra tröjan. Bara positivt. Räknas mot hela säsongen, även när perioden är en vecka eller månad.
+- **Statistik → Export:** målen får sin minut igen. Tiden sparas som klockslag, och exporten läste den fel så att minuten alltid blev tom.
+- **Största vändningen** (rekord) räknar också upphämtning till oavgjort, t.ex. 0–6 till 6–6. Vid lika stort underläge går vinsten före.
+
 ## 3.37.0 – 2026-12-22
 
 - **Matchrapporten – Viktat:** ny knapp vid Stars of the Game. Den som brukar få höga poäng får det lite svårare och den som sällan gör poäng lite lättare (30 % av spelarens snitt i tidigare matcher dras av, även för målvakter; en hållen nolla ger fortfarande ★★★). Sparas som ett handval – av som standard och inga tidigare matcher ändras.
