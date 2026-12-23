@@ -7,6 +7,10 @@ Versionsnummer: `MAJOR.MINOR.PATCH`
 
 Versionen höjs i `package.json` vid varje deploy till `production`, och commiten taggas `vX.Y.Z` på GitHub. Versionen och byggdatumet visas diskret längst ner i appen och i `/api/health`.
 
+## 3.38.1 – 2026-12-23
+
+- **Matchrapporten:** alla stjärnkort är med som standard, även märkeskort utan foto (går att välja bort).
+
 ## 3.38.0 – 2026-12-23
 
 - **Statistik → Export – "Värt att skriva om":** under varje match listas det som statistiken kan peka ut till Stålbladet: hattrick (och om målen kom i följd), första målet för säsongen och genombrott, ett lags raka mål, vändningar och upphämtningar, avgjord med ett mål, sent matchvinnande mål, säsongens största seger, nollor och första matchen i den andra tröjan. Bara positivt. Räknas mot hela säsongen, även när perioden är en vecka eller månad.
